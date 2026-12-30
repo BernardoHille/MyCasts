@@ -367,6 +367,9 @@
   color: var(--muted);
   min-width: 31px;
 }
+.miniProgress {
+  display: none;
+}
 .sheet.expanded {
   inset: 0;
   width: 100%;
@@ -642,9 +645,23 @@
     max-width: none;
   }
   .barCenter .slider {
-    height: 13px;
-    --bar-h: 3px;
-    --knob: 0px;
+    display: none;
+  }
+  .barCenter .miniProgress {
+    display: block;
+    width: 100%;
+    height: 3px;
+    pointer-events: none;
+  }
+  .miniProgress .progressBar,
+  .miniProgress .progressBar i {
+    height: 3px;
+    border-radius: 0;
+  }
+  .barCenter .seek {
+    width: 100%;
+    height: 3px;
+    pointer-events: none;
   }
   .mobileControls {
     display: flex;
@@ -697,6 +714,12 @@
       opacity: 0.75;
     }
   }
+  .expandHeader > .icon:first-child {
+    margin-left: -11px;
+  }
+  .expandHeader > .icon:last-child {
+    margin-right: -11px;
+  }
   .fullPlayer {
     padding-inline: max(7vw, 22px);
     height: 100%;
@@ -705,7 +728,7 @@
   .expandHeader {
     height: 65px;
     font-size: 14px;
-    width: calc(100% + 22px);
+    width: 100%;
   }
   .fullContent {
     width: 100%;

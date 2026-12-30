@@ -31,7 +31,7 @@ import { time, number, move, shuffle } from '@/core/format'
 import { player, usePlayback } from '@/media/engine'
 import { useData, queue, setQueue, settings, warn } from '@/data/store'
 import { type Episode } from '@/core/model'
-import { Icon, Range, Cover, Overlay, MenuButton, Button, Empty, Section } from './base'
+import { Icon, ProgressBar, Range, Cover, Overlay, MenuButton, Button, Empty, Section } from './base'
 import { More, HeartButton, useOffline } from './episodes'
 import { modal, setUI, useUI, go, close } from './nav'
 export function Seek({ large = false }: { large?: boolean }) {
@@ -39,6 +39,11 @@ export function Seek({ large = false }: { large?: boolean }) {
     total = usePlayback((s) => s.duration)
   return (
     <div className={'seek ' + (large ? 'large' : '')}>
+      {!large && (
+        <span className="miniProgress">
+          <ProgressBar value={total ? value / total : 0} />
+        </span>
+      )}
       <time>{time(value)}</time>
       <Range
         value={value}
