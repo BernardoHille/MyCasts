@@ -1,4 +1,5 @@
 'use client'
+import { Feeds, FeedWatcher } from '@/ui/feeds'
 import { ImportPage } from '@/ui/import'
 import { Drive } from '@/ui/drive'
 import { Shell } from '@/ui/layout'
@@ -23,6 +24,8 @@ import { Dialogs } from '@/ui/dialogs'
 function Content() {
   const page = useUI((s) => s.page)
   switch (page) {
+    case 'rss':
+      return <Feeds />
     case 'import':
       return <ImportPage />
     case 'drive':
@@ -71,6 +74,7 @@ function Content() {
 export default function Page() {
   return (
     <Shell dialogs={<Dialogs />}>
+      <FeedWatcher />
       <Content />
     </Shell>
   )

@@ -24,6 +24,8 @@ import {
 } from 'lucide-react'
 import { fileKey, suffix, uuid, type Episode, type Podcast, type Playlist } from '@/core/model'
 import { count, fold, size, time, number, UserError, errorMessage } from '@/core/format'
+import { CloudUpload as UploadRss } from 'lucide-react'
+import { preserveRSS } from '@/data/rss'
 import { resizeArtwork } from '@/core/artwork'
 import { alphabetical, newest, uniqueItems } from '@/core/library'
 import {
@@ -726,6 +728,25 @@ function EpisodeMenu({ episode: ep }: { episode: Episode }) {
         <MenuButton onClick={() => modal({ type: 'download', items: [id] })}>
           <Download />
           Baixar para ouvir offline
+        </MenuButton>
+      )}
+      {ep.file.provider === 'rss' && (
+        <MenuButton
+          onClick={() =>
+            confirmAction(
+              'Preservar este episódio?',
+              'Uma cópia do áudio será enviada à sua pasta no Google Drive. Prossiga apenas se tiver permissão para guardar o arquivo.',
+              'Copiar para o Drive',
+              () => {
+                go('rss')
+                return preserveRSS([ep])
+              },
+              false,
+            )
+          }
+        >
+          <UploadRss />
+          Preservar no Google Drive
         </MenuButton>
       )}
       <MenuButton onClick={() => finish(() => saveOriginal(localDB(), ep))}>

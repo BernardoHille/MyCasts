@@ -49,6 +49,7 @@ export type Episode = {
   favorite?: boolean
   artwork?: string
   file: AudioFile
+  enclosure?: string
   guid?: string
   feedId?: ID
 }
@@ -83,7 +84,14 @@ export type Bookmark = {
   note: string
   added: number
 }
-export type Feed = { id: ID; podcastId: ID; url: string; refreshed: number; automatic: boolean }
+export type Feed = {
+  id: ID
+  podcastId: ID
+  url: string
+  refreshed: number
+  automatic: boolean
+  seen?: string[]
+}
 export type Queue = { id: ID; items: ID[]; past: ID[]; current?: ID; repeat: boolean }
 export type Settings = {
   id: ID

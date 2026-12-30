@@ -125,7 +125,7 @@ export function provider(account: string): StorageProvider {
           ...init,
           method: 'POST',
           headers: { ...init.headers, 'Content-Type': 'application/json', 'X-MyCasts': '1' },
-          body: JSON.stringify({ url: file.key }),
+          body: JSON.stringify({ url: file.key, version: file.version }),
         })
       }
       throw new TransportError(404)

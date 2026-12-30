@@ -280,3 +280,96 @@
     max-width: 72%;
   }
 }
+.feedInput,
+.feedHeading,
+.feedActions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.feedInput {
+  align-items: flex-end;
+}
+.feedInput .field {
+  flex: 1;
+  min-width: min(100%, 230px);
+}
+.feedInput input {
+  min-height: 44px;
+  width: 100%;
+}
+.feedInput .btn {
+  min-height: 44px;
+}
+.feedHeading > .cover {
+  width: 90px;
+}
+.feedHeading > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.feedHeading h2 {
+  font-size: clamp(21px, 3vw, 28px);
+  letter-spacing: -0.04em;
+}
+.feedText {
+  margin: 16px 0 28px;
+  overflow-wrap: anywhere;
+}
+.feedText summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 520;
+}
+.feedText p {
+  margin-top: 10px;
+  white-space: pre-wrap;
+}
+.feedPick {
+  cursor: pointer;
+}
+.feedPick input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex: none;
+}
+.savedFeed {
+  gap: 6px;
+}
+.savedFeed .settingInfo {
+  padding-left: 6px;
+  text-align: left;
+}
+.feedProgress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin: 20px 0;
+  overflow-wrap: anywhere;
+}
+.feedProgress .btn {
+  grid-row: 1/3;
+  grid-column: 2;
+}
+.feedActions {
+  margin: 18px 0 24px;
+}
+@media (max-width: 500px) {
+  .feedInput .btn {
+    width: 100%;
+  }
+  .savedFeed {
+    gap: 0;
+  }
+  .savedFeed .settingInfo {
+    padding: 0 6px;
+  }
+  .savedFeed .icon {
+    width: 40px;
+  }
+}

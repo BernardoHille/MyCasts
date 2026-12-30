@@ -1,3 +1,4 @@
+import { validId } from '@/core/model'
 import { create } from 'zustand'
 import type { Episode, Playlist, Podcast } from '@/core/model'
 export const names = {
@@ -80,8 +81,15 @@ export function confirmAction(
 }
 const positions = new Map<string, number>()
 export function parseHash() {
-  const [raw, id = ''] = location.hash.slice(1).split('/')
+  const [raw, requested = ''] = location.hash.slice(1).split('/')
   const page = Object.hasOwn(names, raw) ? (raw as Page) : 'home'
+  const id = ['playlist', 'podcast', 'episode'].includes(page)
+    ? validId(requested)
+      ? requested
+      : ''
+    : /^[A-Za-z0-9-]{1,60}$/.test(requested) && !Object.hasOwn(Object.prototype, requested)
+      ? requested
+      : ''
   const old = ui()
   const area = document.querySelector<HTMLElement>('main.scroller')
   positions.set(old.page + old.id, area?.scrollTop || 0)
