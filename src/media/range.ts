@@ -1,3 +1,7 @@
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
+export const mediaVersion = (key: string) =>
+  bytesToHex(sha256(new TextEncoder().encode(key))).slice(0, 32)
 export const CHUNK = 512 * 1024
 export type Interval = { start: number; end: number }
 export function readRange(header: string | null, total: number): Interval | null {

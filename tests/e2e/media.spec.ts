@@ -12,6 +12,7 @@ const harness = async (page: Page) => {
   const bundle = await build({
     stdin: {
       contents: `
+ import {mediaVersion} from './src/media/range'
  import {database,access} from './src/data/db'
  import {fileKey,defaultDevice} from './src/core/model'
  import {verifyFile,usage,evict} from './src/media/cache'
@@ -24,7 +25,7 @@ const harness = async (page: Page) => {
  const key=fileKey(file)
  const id='longo'
  await db.media.put({id,key,file})
- const url='/media/'+id+'?v='+(active?.nonce??'test')
+ const url='/media/'+id+'?v='+(active?.nonce??'test')+'&r='+mediaVersion(key)
  async function download(){const item={key,id,state:'running',done:0,total:file.size,created:Date.now()}
  await db.downloads.put(item)
  await completeDownload(db,item,url,new AbortController().signal,async()=>{})
@@ -61,6 +62,14 @@ test('tráfego parcial, busca, arquivo de duas horas e reinício offline', async
     if (r.url().includes('/api/sample?size=43200000')) reads++
   })
   const url = await harness(page)
+  const denied = await page.evaluate(async (src) => {
+    const old = new URL(src, location.origin)
+    old.searchParams.set('r', 'velha')
+    const res = await fetch(old)
+    old.searchParams.set('v', 'outra-sessao')
+    return [res.status, (await fetch(old)).status]
+  }, url)
+  expect(denied).toEqual([409, 403])
   async function excerpt(start: number, end: number) {
     return page.evaluate(
       async ({ url, start, end }) => {

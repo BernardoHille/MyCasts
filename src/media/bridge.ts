@@ -2,7 +2,7 @@ import { access, type LibraryDB } from '@/data/db'
 import { fileKey, type Episode } from '@/core/model'
 import { UserError } from '@/core/format'
 import { TransportError } from './cloud'
-import { blockRange, CHUNK } from './range'
+import { blockRange, CHUNK, mediaVersion } from './range'
 export async function installWorker(onUpdate: (reg: ServiceWorkerRegistration) => void) {
   if (!('serviceWorker' in navigator)) return false
   const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
@@ -39,7 +39,7 @@ export async function mediaURL(db: LibraryDB, episode: Episode) {
   if (!active || active.account.id !== db.owner) throw new TransportError(401)
   const { id, file } = episode
   await db.media.put({ id, file, key: fileKey(file) })
-  return '/media/' + id + '?v=' + active.nonce
+  return '/media/' + id + '?v=' + active.nonce + '&r=' + mediaVersion(fileKey(file))
 }
 export async function requestChunk(url: string, total: number, index: number, signal: AbortSignal) {
   const { start, end } = blockRange(index, total)

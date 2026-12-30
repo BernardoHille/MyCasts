@@ -11,6 +11,7 @@ export async function completeDownload(
   signal: AbortSignal,
   report: (bytes: number) => Promise<void>,
   fetcher = requestChunk,
+  checksum?: string,
 ) {
   const { key, total } = item
   const available = (await space()).available
@@ -23,8 +24,13 @@ export async function completeDownload(
     done = Math.min(total, done + CHUNK)
     await report(done)
   }
-  if (!(await verifyFile(db, key, total, signal)))
+  if (!(await verifyFile(db, key, total, signal, checksum))) {
+    if (checksum?.startsWith('sha256:')) {
+      await removeFile(db, key, true)
+      throw new UserError('A verificação de integridade falhou. Baixe o arquivo de novo.')
+    }
     throw new UserError('Arquivo incompleto. Verifique o espaço e retome o download.')
+  }
 }
 export class DownloadManager {
   private busy = false
@@ -132,13 +138,21 @@ export class DownloadManager {
             const url = await mediaURL(this.db, ep)
             const begin = performance.now()
             let last = 0
-            await completeDownload(this.db, item, url, control.signal, async (done) => {
-              control.signal.throwIfAborted()
-              if (performance.now() - last < 200 && done !== item.total) return
-              last = performance.now()
-              await this.db.downloads.update(key, { done })
-              await this.refresh((Math.max(0, done - item.done) * 1000) / Math.max(1, last - begin))
-            })
+            await completeDownload(
+              this.db,
+              item,
+              url,
+              control.signal,
+              async (done) => {
+                control.signal.throwIfAborted()
+                if (performance.now() - last < 200 && done !== item.total) return
+                last = performance.now()
+                await this.db.downloads.update(key, { done })
+                await this.refresh((Math.max(0, done - item.done) * 1000) / Math.max(1, last - begin))
+              },
+              requestChunk,
+              ep.file.checksum,
+            )
             control.signal.throwIfAborted()
             await this.db.downloads.update(key, { state: 'ready', done: item.total })
           } catch (e) {

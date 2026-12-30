@@ -1,3 +1,5 @@
+import { sha256 } from '@noble/hashes/sha2.js'
+import { bytesToHex } from '@noble/hashes/utils.js'
 import type { LibraryDB, BlockMeta, Download } from '@/data/db'
 import { CHUNK, blockSize } from './range'
 import { UserError } from '@/core/format'
@@ -78,31 +80,44 @@ export async function evict(db: LibraryDB, limit: number, playing?: string) {
     return keys.length
   })
 }
-export async function removeFile(db: LibraryDB, key: string) {
+export async function removeFile(db: LibraryDB, key: string, retainJob = false) {
   await db.transaction('rw', [db.chunks, db.blocks, db.inventory, db.downloads], async () => {
     const ids = await db.blocks.where('file').equals(key).primaryKeys()
     await db.chunks.bulkDelete(ids)
     await db.blocks.bulkDelete(ids)
     await db.inventory.delete(key)
-    await db.downloads.delete(key)
+    if (!retainJob) await db.downloads.delete(key)
+    else await db.downloads.update(key, { done: 0 })
   })
 }
-export async function verifyFile(db: LibraryDB, file: string, total: number, signal?: AbortSignal) {
+export async function verifyFile(
+  db: LibraryDB,
+  file: string,
+  total: number,
+  signal?: AbortSignal,
+  checksum?: string,
+) {
   if (total <= 0) return false
   const count = Math.ceil(total / CHUNK)
+  const digest = checksum && /^sha256:[a-f0-9]{64}$/i.test(checksum) ? sha256.create() : undefined
   for (let i = 0; i < count; i++) {
     signal?.throwIfAborted()
     const block = await db.chunks.get(chunkKey(file, i))
     if (block?.byteLength !== blockSize(i, total)) return false
+    digest?.update(new Uint8Array(block))
   }
-  return true
+  return !digest || 'sha256:' + bytesToHex(digest.digest()) === checksum?.toLowerCase()
 }
 export async function reconcileDownload(db: LibraryDB, item: Download) {
   const bytes = (await db.inventory.get(item.key))?.bytes ?? 0
   if (
     item.state === 'ready' &&
     (bytes !== item.total ||
-      (await db.blocks.where('file').equals(item.key).count()) !== Math.ceil(item.total / CHUNK))
+      (await db.blocks.where('file').equals(item.key).count()) !== Math.ceil(item.total / CHUNK) ||
+      (await db.chunks
+        .where(':id')
+        .between(item.key + ':', item.key + ':\uffff')
+        .count()) !== Math.ceil(item.total / CHUNK))
   ) {
     await db.downloads.update(item.key, {
       state: 'failed',

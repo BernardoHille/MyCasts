@@ -15,6 +15,8 @@ import {
 import { completeDownload } from '@/media/downloads'
 import { fileKey, type AudioFile } from '@/core/model'
 import { readRemote, TransportError } from '@/media/cloud'
+import { createHash } from 'node:crypto'
+import { TransferSlots } from '@/media/slots'
 import { singleFlight } from '@/worker/media'
 const file: AudioFile = {
   key: 'media',
@@ -149,4 +151,59 @@ describe('persistência local', () => {
     expect(mayPrefetch(true, { type: 'wifi' })).toBe(true)
     expect(mayPrefetch(false, { saveData: true })).toBe(false)
   })
+})
+it('compara a soma do arquivo mesmo quando o tamanho continua igual e permite refazer o download', async () => {
+  const item = dl('confere', 123)
+  const original = new Uint8Array(123).fill(17)
+  const sha = 'sha256:' + createHash('sha256').update(original).digest('hex')
+  await db.downloads.put(item)
+  await storeBlock(db, item.key, 0, new Uint8Array(123).fill(31).buffer, 0)
+  await expect(
+    completeDownload(
+      db,
+      item,
+      '',
+      new AbortController().signal,
+      async () => {},
+      async () => {},
+      sha,
+    ),
+  ).rejects.toThrow('integridade')
+  expect(await db.chunks.count()).toBe(0)
+  expect(await db.downloads.count()).toBe(1)
+  await storeBlock(db, item.key, 0, original.buffer, 0)
+  expect(await verifyFile(db, item.key, 123, undefined, sha)).toBe(true)
+  await db.chunks.delete(chunkKey(item.key, 0))
+  expect(await reconcileDownload(db, { ...item, state: 'ready' })).toBe(false)
+})
+it('reserva uma via ao player, mantém trabalho de fundo sequencial e libera após erro', async () => {
+  const pool = new TransferSlots<number>(2)
+  const events: number[] = []
+  let release: (v: number) => void = () => {}
+  const first = pool.run(
+    () =>
+      new Promise<number>((ok) => {
+        events.push(1)
+        release = ok
+      }),
+    true,
+  )
+  const another = pool.run(async () => {
+    events.push(2)
+    return 2
+  }, true)
+  await expect(
+    pool.run(async () => {
+      events.push(3)
+      throw new Error('falha')
+    }, false),
+  ).rejects.toThrow()
+  await pool.run(async () => {
+    events.push(4)
+    return 4
+  }, false)
+  expect(events).toEqual([1, 3, 4])
+  release(1)
+  await Promise.all([first, another])
+  expect(events).toEqual([1, 3, 4, 2])
 })
