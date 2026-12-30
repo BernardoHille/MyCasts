@@ -1,11 +1,19 @@
-# Estado da implementação
+# Estado do desenvolvimento
 
-## Banco e autorização
+Use a branch `develop`. A base inicial está na `main`. O controle de versão só contém mídias de teste originais e dados fictícios. A conta do titular e o ambiente de implantação são configurados fora do repositório.
 
-As duas migrações da pasta `supabase/migrations` já foram executadas no projeto indicado pelo proprietário via SQL Editor. Não reaplique. A implantação automática pelo GitHub estava desativada. O SQL Editor não registra versões na tabela da CLI. Antes de usar o fluxo da CLI pela primeira vez, confira e concilie o histórico.
+## Implementação de 30 de dezembro de 2026
 
-O banco confirmou 9 tabelas públicas com RLS, 27 políticas públicas, nenhum privilégio anônimo e uma única conta vinculada em esquema privado. O teste da função de titular no banco autenticado foi positivo. O acervo real permanece vazio. A proteção contra senhas vazadas é um alerta do Auth no plano gratuito.
+- Fundação em Next.js, React e TypeScript. Marca, manifesto instalável, ícones e temas próprios.
+- Motor único de áudio, Media Session, fila, eventos de escuta, progresso em milissegundos e armazenamento local separado por conta. Testes locais incluem retomada entre dois bancos independentes.
+- Reprodução e downloads sobre Range. Testes sintéticos no Chromium com áudio de duas horas, retorno a um ponto já lido, verificação integral por blocos e leitura sem rede.
+- Migrações de biblioteca e proteção das relações de fila e playlist. RLS e acesso exclusivo ao titular testados em PostgreSQL local. O projeto de destino recebeu as migrações por meio do editor SQL. Não reaplicar. Veja a orientação de reconciliação em SUPABASE_SETUP.md.
+- O projeto de destino tem 9 tabelas públicas com RLS, 27 políticas e nenhum privilégio para o papel anônimo. A implantação das migrações pelo GitHub estava desligada. O Auth avisou sobre a proteção contra senhas vazadas desabilitada no plano gratuito.
+- Sessão do Supabase, validação do titular no servidor e autorização separada do Google Drive. O cadastro do proprietário foi vinculado. O teste de autorização do banco não equivale a um login interativo.
+- Navegação, listas, seleção em lote, player adaptado ao celular, pesquisa, Máquina do Tempo, favoritos, playlists e marcadores. Telas renderizadas no Chromium e revisadas para desktop e celular.
 
-## Desenvolvimento
+## Verificações que exigem o ambiente do proprietário
 
-As amostras funcionam em modo separado. Engine, persistência, cache, download e sincronização já possuem testes locais. Credenciais Google Cloud, validação em aparelhos reais, revisão de telas e testes de ponta a ponta do fluxo privado ainda estão pendentes.
+- Entrar com a própria conta e testar o fluxo completo de autorização do Google. Nenhuma senha deve ser enviada por mensagem.
+- Validar o uso em rede móvel e a reprodução em segundo plano no aparelho físico.
+- Publicar apenas no ambiente privado escolhido pelo proprietário. A publicação pública fica fora do escopo.

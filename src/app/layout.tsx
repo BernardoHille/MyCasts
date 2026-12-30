@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next'
 import '@fontsource-variable/inter/wght.css'
 import './globals.css'
+import './shell.css'
+import './library.css'
+import './player.css'
 export const metadata: Metadata = {
   title: 'MyCasts',
   description: 'Seu acervo pessoal de podcasts',

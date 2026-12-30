@@ -1,8 +1,58 @@
+'use client'
+import { Shell } from '@/ui/layout'
+import { CollectionPage, Explore, Home } from '@/ui/home'
+import {
+  LibraryPage,
+  Podcasts,
+  AllEpisodes,
+  Stars,
+  PodcastDetail,
+  EpisodeDetail,
+  PlaylistPage,
+  Bookmarks,
+  HistoryPage,
+} from '@/ui/library'
+import { Search, TimeMachine } from '@/ui/discovery'
+import { useUI } from '@/ui/nav'
+import { Dialogs } from '@/ui/dialogs'
+function Content() {
+  const page = useUI((s) => s.page)
+  switch (page) {
+    case 'search':
+      return <Search />
+    case 'time':
+      return <TimeMachine />
+    case 'library':
+      return <LibraryPage />
+    case 'archive':
+    case 'podcasts':
+      return <Podcasts />
+    case 'episodes':
+      return <AllEpisodes />
+    case 'star':
+      return <Stars />
+    case 'episode':
+      return <EpisodeDetail />
+    case 'podcast':
+      return <PodcastDetail />
+    case 'playlist':
+      return <PlaylistPage />
+    case 'history':
+      return <HistoryPage />
+    case 'bookmarks':
+      return <Bookmarks />
+    case 'collection':
+      return <CollectionPage />
+    case 'explore':
+      return <Explore />
+    default:
+      return <Home />
+  }
+}
 export default function Page() {
   return (
-    <main className="min-h-dvh flex items-center justify-center gap-3">
-      <img src="/brand/mark.svg" alt="" width="52" height="52" />
-      <h1 className="text-4xl font-bold tracking-tight">MyCasts</h1>
-    </main>
+    <Shell dialogs={<Dialogs />}>
+      <Content />
+    </Shell>
   )
 }
