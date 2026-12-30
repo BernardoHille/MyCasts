@@ -1,17 +1,11 @@
 # Estado da implementação
 
-Repositório público inicialmente vazio. A base está em main. O trabalho incremental segue em develop.
+## Banco e autorização
 
-## Infraestrutura
+As duas migrações da pasta `supabase/migrations` já foram executadas no projeto indicado pelo proprietário via SQL Editor. Não reaplique. A implantação automática pelo GitHub estava desativada. O SQL Editor não registra versões na tabela da CLI. Antes de usar o fluxo da CLI pela primeira vez, confira e concilie o histórico.
 
-- A chave publicável fica apenas em .env.local. A consulta pública de Auth respondeu. Google ainda desabilitado.
-- O conector Supabase recusou leitura do projeto solicitado. Não foram feitas alterações remotas. Validar migrações em PostgreSQL local e seguir o guia de configuração antes de publicar.
-- Áudio no Google Drive. A demonstração deve funcionar offline com mídia original em ambiente separado.
+O banco confirmou 9 tabelas públicas com RLS, 27 políticas públicas, nenhum privilégio anônimo e uma única conta vinculada em esquema privado. O teste da função de titular no banco autenticado foi positivo. O acervo real permanece vazio. A proteção contra senhas vazadas é um alerta do Auth no plano gratuito.
 
-## Ordem de validação
+## Desenvolvimento
 
-1. Identidade, navegação e aplicativo instalável.
-2. Pedidos parciais, player, cache e download.
-3. Conta, banco e sincronização entre dispositivos.
-4. Biblioteca, importação, organização e descoberta.
-5. Inspeção visual, testes de regressão, documentação e entrega.
+As amostras funcionam em modo separado. Engine, persistência, cache, download e sincronização já possuem testes locais. Credenciais Google Cloud, validação em aparelhos reais, revisão de telas e testes de ponta a ponta do fluxo privado ainda estão pendentes.
