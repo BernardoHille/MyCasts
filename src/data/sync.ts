@@ -57,11 +57,43 @@ export const send: Transport = async (batch, cursor) => {
   if (!response.ok) throw new SyncError(response.status)
   return response.json()
 }
+
+export const uploadOrder: Kind[] = [
+  'podcasts',
+  'feeds',
+  'episodes',
+  'progress',
+  'queue',
+  'sessions',
+  'bookmarks',
+  'playlists',
+  'settings',
+]
+// Overwriting a parent while offline changes its timestamp. Respect foreign keys even across batch boundaries.
+export async function getPending(db: LibraryDB, limit = 80) {
+  return db.transaction('r', db.rows, async () => {
+    const pending: LocalRow[] = []
+    if (
+      !(await db.rows.where('[pending+changed]').between([1, 0], [1, Number.MAX_SAFE_INTEGER]).first())
+    )
+      return pending
+    for (const kind of uploadOrder) {
+      const next = await db.rows
+        .where('[pending+kind+changed]')
+        .between([1, kind, 0], [1, kind, Number.MAX_SAFE_INTEGER])
+        .limit(limit - pending.length)
+        .toArray()
+      pending.push(...next)
+      if (pending.length >= limit) break
+    }
+    return pending
+  })
+}
 export function trimBatch(items: Change[]) {
   let total = 0
   const batch: Change[] = []
   for (const row of items) {
-    total += JSON.stringify(row).length
+    total += new TextEncoder().encode(JSON.stringify(row)).length
     if (total > 850000 && batch.length) break
     batch.push(row)
   }
@@ -70,24 +102,25 @@ export function trimBatch(items: Change[]) {
 export async function exchange(
   db: LibraryDB,
   transport: Transport,
-  onRows: (rows: Change[]) => void,
+  onRows: (rows: LocalRow[]) => void,
   signal: AbortSignal,
 ) {
   let more = true
   while (more && !signal.aborted) {
     const cursor = (await db.read('cursor')) ?? 0
-    const pending = await db.rows
-      .where('[pending+changed]')
-      .between([1, 0], [1, Number.MAX_SAFE_INTEGER])
-      .limit(80)
-      .toArray()
+    const pending = await getPending(db)
     const batch = trimBatch(
       pending.map(({ kind, id, data, changed, revision }) => ({ kind, id, data, changed, revision })),
     )
     const out = await transport(batch, cursor)
     if (signal.aborted) return
     const sent = new Map(batch.map((b) => [rowKey(b), b]))
-    if (out.accepted.length !== batch.length) throw new SyncError(502)
+    if (
+      out.accepted.length !== batch.length ||
+      out.accepted.some((row, i) => rowKey(row) !== rowKey(batch[i])) ||
+      (out.more && !out.accepted.length && (!out.rows.length || out.rows.at(-1)!.revision <= cursor))
+    )
+      throw new SyncError(502)
     const writes: LocalRow[] = []
     // A new seek may have been saved while the request was in flight. Acknowledge only the old change.
     await db.transaction('rw', [db.rows, db.meta], async () => {
@@ -96,8 +129,10 @@ export async function exchange(
         const key = rowKey(next)
         if ((merged.get(key)?.revision ?? -1) < next.revision) merged.set(key, next)
       }
+      const previous = await db.rows.bulkGet([...merged.keys()])
+      let index = 0
       for (const [key, next] of merged) {
-        const old = await db.rows.get(key)
+        const old = previous[index++]
         if (old && old.revision > next.revision) continue
         if (old?.pending && sent.get(key)?.changed !== old.changed && newer(old, next)) {
           await db.rows.update(key, { revision: next.revision })
@@ -111,6 +146,9 @@ export async function exchange(
         await db.meta.put({ id: 'cursor', value: Math.max(cursor, ...out.rows.map((r) => r.revision)) })
     })
     if (writes.length) onRows(writes)
-    more = out.more || batch.length > 0
+    more =
+      out.more ||
+      batch.length > 0 ||
+      !!(await db.rows.where('[pending+changed]').between([1, 0], [1, Number.MAX_SAFE_INTEGER]).first())
   }
 }

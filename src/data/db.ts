@@ -53,6 +53,7 @@ export class LibraryDB extends Dexie {
       local: '',
       meta: 'id',
     })
+    this.version(2).stores({ rows: 'key,kind,[pending+changed],[pending+kind+changed]' })
   }
   async read<T extends Meta['id']>(id: T) {
     return (await this.meta.get(id))?.value as Extract<Meta, { id: T }>['value'] | undefined

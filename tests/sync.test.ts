@@ -113,3 +113,66 @@ it('não perde edição durante o pedido, permite exclusão e mantém a demonstr
     Object.values(demo.episodes).every((x) => x.file.provider === 'demo' && x.file.size % 144 === 0),
   ).toBe(true)
 })
+it('envia pais antes dos filhos mesmo quando a edição de metadados é mais recente que a fila', async () => {
+  const kinds = [
+    'queue',
+    'playlists',
+    'progress',
+    'sessions',
+    'bookmarks',
+    'episodes',
+    'feeds',
+    'podcasts',
+  ] as const
+  const entries = kinds.flatMap((kind, i) =>
+    Array.from({ length: kind === 'episodes' ? 151 : 1 }, (_, n) => {
+      const id = String(n)
+      return { ...change(10 + i, n), id, key: kind + ':' + id, kind }
+    }),
+  )
+  await db.rows.bulkPut(entries)
+  let rev = 0
+  const sent: string[] = []
+  await exchange(
+    db,
+    async (batch) => {
+      expect(batch.length).toBeLessThanOrEqual(80)
+      sent.push(...batch.map((r) => r.kind))
+      const accepted = batch.map((r) => ({ ...r, revision: ++rev }))
+      return { accepted, rows: accepted, more: false }
+    },
+    () => {},
+    new AbortController().signal,
+  )
+  expect(sent.slice(0, 3)).toEqual(['podcasts', 'feeds', 'episodes'])
+  expect(sent.lastIndexOf('episodes')).toBeLessThan(sent.indexOf('progress'))
+  expect(sent.lastIndexOf('episodes')).toBeLessThan(sent.indexOf('queue'))
+  expect(sent).toHaveLength(entries.length)
+})
+it('percebe uma nova edição no último pedido vazio', async () => {
+  let calls = 0
+  await exchange(
+    db,
+    async (batch) => {
+      if (calls++ === 0) await db.rows.put(change(1, 127))
+      const accepted = batch.map((r) => ({ ...r, revision: 1 }))
+      return { accepted, rows: accepted, more: false }
+    },
+    () => {},
+    new AbortController().signal,
+  )
+  expect(calls).toBe(3)
+  expect((await db.rows.get('progress:ep'))?.pending).toBe(0)
+})
+it('preserva alterações quando uma confirmação não corresponde ao lote enviado', async () => {
+  await db.rows.put(change(1, 127))
+  await expect(
+    exchange(
+      db,
+      async () => ({ accepted: [{ ...change(1, 0), id: 'outro' }], rows: [], more: false }),
+      () => {},
+      new AbortController().signal,
+    ),
+  ).rejects.toMatchObject({ status: 502 })
+  expect((await db.rows.get('progress:ep'))?.pending).toBe(1)
+})

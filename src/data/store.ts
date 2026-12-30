@@ -74,6 +74,12 @@ export function warn(e: unknown) {
   notify(errorMessage(e))
 }
 let stamp = 0
+let rerun = false
+const optimistic = new Map<string, LocalRow>()
+function receive(rows: LocalRow[]) {
+  const fresh = rows.filter((r) => !optimistic.has(r.key))
+  if (fresh.length) update((s) => ({ lib: apply(s.lib, fresh) }))
+}
 let channel: BroadcastChannel | undefined
 let writing = Promise.resolve(),
   syncing: Promise<void> | undefined
@@ -106,16 +112,35 @@ export function mutate(items: Update[], urgent = false) {
       pending: DEMO ? 0 : 1,
     } as LocalRow
   })
+  const before = data().lib
+  for (const row of rows) optimistic.set(row.key, row)
   update((s) => ({ lib: apply(s.lib, rows) }))
   const saved = writing.then(async () => {
-    await db.transaction('rw', db.rows, async () => {
-      const previous = await db.rows.bulkGet(rows.map((r) => r.key))
-      const out = rows.filter((r, i) => {
-        r.revision = previous[i]?.revision ?? 0
-        return newer(r, previous[i])
+    const stale: LocalRow[] = []
+    try {
+      await db.transaction('rw', db.rows, async () => {
+        const previous = await db.rows.bulkGet(rows.map((r) => r.key))
+        const out = rows.filter((r, i) => {
+          r.revision = previous[i]?.revision ?? 0
+          if (newer(r, previous[i])) return true
+          if (previous[i]) stale.push(previous[i])
+          return false
+        })
+        await db.rows.bulkPut(out)
       })
-      await db.rows.bulkPut(out)
-    })
+    } catch (e) {
+      if (data().account?.id === db.owner) {
+        const reverted = rows
+          .filter((r) => optimistic.get(r.key) === r)
+          .map((r) => ({ ...r, data: before[r.kind][r.id] ?? null }))
+        update((s) => ({ lib: apply(s.lib, reverted) }))
+      }
+      throw e
+    } finally {
+      for (const r of rows) if (optimistic.get(r.key) === r) optimistic.delete(r.key)
+    }
+    if (data().account?.id !== db.owner) return
+    receive(stale)
     broadcast(rows)
     if (!DEMO) {
       await pendingCount(db)
@@ -168,9 +193,12 @@ export async function download(items: Episode[]) {
 export async function flushLocal() {
   await writing
 }
-export function syncNow() {
+export function syncNow(): Promise<void> {
   if (DEMO || !data().online || !data().account || abort.signal.aborted) return Promise.resolve()
-  if (syncing) return syncing
+  if (syncing) {
+    rerun = true
+    return syncing
+  }
   const db = localDB(),
     signal = abort.signal
   const run = async () => {
@@ -182,7 +210,7 @@ export function syncNow() {
         db,
         send,
         (rows) => {
-          update((s) => ({ lib: apply(s.lib, rows) }))
+          receive(rows)
           broadcast(rows)
         },
         signal,
@@ -202,6 +230,11 @@ export function syncNow() {
     .then(() => (navigator.locks ? navigator.locks.request('mc-sync-' + db.owner, run) : run()))
     .finally(() => {
       syncing = undefined
+      if (rerun && !signal.aborted && data().sync === 'idle' && data().pending > 0) {
+        rerun = false
+        return syncNow()
+      }
+      rerun = false
     })
   return syncing
 }
@@ -291,7 +324,7 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
         }
         if (e.data.type === 'rows') {
           const rows = (await db.rows.bulkGet(e.data.keys)).filter((r): r is LocalRow => !!r)
-          if (!signal.aborted) update((s) => ({ lib: apply(s.lib, rows) }))
+          if (!signal.aborted) receive(rows)
         }
       }
     }

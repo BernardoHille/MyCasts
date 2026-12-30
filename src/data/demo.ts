@@ -183,17 +183,17 @@ export function demoLibrary(now = Date.now()): Library {
       at,
       session,
       action: complete ? 'finish' : 'pause',
-      started: at - position / rate,
+      started: at - Math.round(position / rate),
       sequence: 2,
     }
     lib.sessions[session] = {
       id: session,
       session,
       episodeId: ep.id,
-      started: at - position / rate,
+      started: at - Math.round(position / rate),
       ended: at,
       position,
-      elapsed: position / rate,
+      elapsed: Math.round(position / rate),
       consumed: position,
     }
   }

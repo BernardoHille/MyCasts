@@ -122,7 +122,10 @@ export function infer(name: string, folder: string, tags: Tags): Inference {
   const guess = inferName(name, folder)
   const tagged = isoDate(tags.date)
   const year =
-    tags.year || (/^(19|20)\d{2}/.test(tags.date || '') ? Number(tags.date?.slice(0, 4)) : undefined)
+    (tags.year && Number.isInteger(tags.year) && tags.year >= 1000 && tags.year <= 9999
+      ? tags.year
+      : undefined) ||
+    (/^(19|20)\d{2}/.test(tags.date || '') ? Number(tags.date?.slice(0, 4)) : undefined)
   const published = tagged || (!year || !guess.year || year === guess.year ? guess.published : undefined)
   const podcast = (tags.show || tags.album || guess.podcast).trim().slice(0, 300)
   return {

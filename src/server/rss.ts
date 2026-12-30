@@ -1,5 +1,5 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
-import { audioMime } from '@/core/metadata'
+import { audioMime, isoDate } from '@/core/metadata'
 import type { FeedPreview, FeedEpisode } from '@/core/feed'
 import { HTTPError } from './auth'
 import { remoteAddress } from './public-source'
@@ -53,7 +53,7 @@ function publication(raw: string) {
   if (!Number.isFinite(d)) return
   // Keep the editorial date when the publisher supplies a local calendar day.
   const iso = raw.match(/^(\d{4}-\d\d-\d\d)/)
-  if (iso) return iso[1]
+  if (iso) return isoDate(iso[1])
   const local = raw.replace(/\s(?:[+\-]\d{4}|[A-Z]{2,5})$/i, ' GMT')
   const timestamp = Date.parse(local)
   return new Date(Number.isFinite(timestamp) ? timestamp : d).toISOString().slice(0, 10)
