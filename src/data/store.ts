@@ -241,7 +241,7 @@ export function syncNow(): Promise<void> {
 export async function identify() {
   if (DEMO) return { id: 'demo', name: 'Demonstração', email: '' } as Account
   const res = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
-  if (res.status === 401 || res.status === 403) return
+  if (res.status === 204 || res.status === 401 || res.status === 403) return
   if (!res.ok) throw new SyncError(res.status)
   return (await res.json()) as Account
 }

@@ -16,6 +16,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:private": "playwright test -c playwright.private.config.ts",
+    "e2e:long": "playwright test -c playwright.long.config.ts",
     "format": "prettier --write src scripts tests",
     "db:types": "node scripts/db-types.mjs"
   },
