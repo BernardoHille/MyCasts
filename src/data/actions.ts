@@ -7,6 +7,7 @@ import {
   uuid,
   DEMO,
 } from '@/core/model'
+import { snapshot } from '@/core/backup'
 import { uniqueItems } from '@/core/library'
 import { safeName, dayKey } from '@/core/format'
 import { data, mutate, put, queue, notify, setQueue, settings, warn } from './store'
@@ -90,13 +91,7 @@ export function saveJSON(name: string, value: unknown) {
   setTimeout(() => URL.revokeObjectURL(obj), 30000)
 }
 export function backup(lib: Library) {
-  return {
-    format: 'MyCasts',
-    version: 1,
-    mode: DEMO ? 'demo' : 'private',
-    created: new Date().toISOString(),
-    lib,
-  }
+  return snapshot(lib, DEMO)
 }
 export function exportPodcast(show: Podcast, episodes: Episode[]) {
   saveJSON(show.name, { podcast: show, episodes })

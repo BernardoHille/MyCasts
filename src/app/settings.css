@@ -373,3 +373,34 @@
     width: 40px;
   }
 }
+.archiveSummary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 30px;
+}
+.archiveSummary > svg {
+  color: var(--accent);
+}
+.archiveSummary strong,
+.restoreSummary strong,
+.duplicate h3 {
+  font-weight: 610;
+}
+.archiveSummary strong {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.duplicate h3 {
+  font-size: 16px;
+  margin: 16px 0 8px;
+}
+.restoreSummary {
+  background: var(--surface);
+  padding: 16px;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+.restoreSummary .note {
+  margin-top: 6px;
+}

@@ -170,11 +170,11 @@ export function duplicateIndex(lib: Pick<Library, 'episodes'>) {
     },
   }
 }
-export function duplicateGroups(library: Library) {
+export function duplicateGroups(library: Pick<Library, 'episodes'>) {
   const keys = new Map<string, Episode[]>()
   for (const ep of Object.values(library.episodes)) {
     const key = ep.file.checksum
-      ? 'sum:' + ep.file.checksum.toLowerCase()
+      ? 'sum:' + ep.file.checksum.toLowerCase() + '|' + ep.file.size
       : fold(ep.file.name) + '|' + ep.file.size
     const group = keys.get(key) ?? []
     group.push(ep)
