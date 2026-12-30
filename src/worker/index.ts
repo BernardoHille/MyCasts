@@ -3,11 +3,13 @@ import { clearGrant } from '@/media/cloud'
 import { DEMO } from '@/core/model'
 declare const __VERSION__: string
 declare const __DEV__: boolean
+declare const __ART__: string[]
 const sw = self as unknown as ServiceWorkerGlobalScope
 const SHELL = 'mycasts-shell-' + __VERSION__
 const ART = 'mycasts-art-v1'
 const paths = [
   '/manifest.webmanifest',
+  '/tags.js',
   '/brand/mark.svg',
   '/brand/icon-192.png',
   '/brand/icon-512.png',
@@ -27,6 +29,15 @@ async function install() {
   for (const [, path] of html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g))
     assets.add(path.replaceAll('&amp;', '&'))
   await cache.put('/', res)
+  if (DEMO) {
+    const art = await caches.open(ART)
+    for (let i = 0; i < __ART__.length; i += 6)
+      await Promise.all(
+        __ART__.slice(i, i + 6).map(async (asset) => {
+          if (!(await art.match(asset))) await art.add(asset).catch(() => {})
+        }),
+      )
+  }
   await Promise.all(
     [...assets].map(async (path) => {
       const result = await fetch(path, { credentials: 'omit', cache: 'no-cache' })
@@ -92,6 +103,6 @@ sw.addEventListener('fetch', (e) => {
   } else if (url.pathname.startsWith('/_next/static/') || paths.includes(url.pathname)) {
     e.respondWith(asset(req, SHELL))
   } else if (DEMO && url.pathname.startsWith('/demo/')) {
-    e.respondWith(asset(req, ART))
+    e.respondWith(asset(req, ART).catch(() => new Response(null, { status: 204 })))
   }
 })

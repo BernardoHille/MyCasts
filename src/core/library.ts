@@ -141,6 +141,7 @@ export function searchIndex(lib: Pick<Library, 'episodes' | 'podcasts' | 'bookma
       '#' + (e.number || ''),
       e.description,
       e.published,
+      e.year,
       p?.name,
       p?.author,
       p?.category,

@@ -22,6 +22,7 @@ export type AudioFile = {
   size: number
   mime: string
   name: string
+  originalName?: string
   checksum?: string
   revision?: string
   parent?: string
@@ -42,6 +43,7 @@ export type Episode = {
   season?: string
   description: string
   published?: string
+  year?: number
   duration: number
   added: number
   favorite?: boolean
@@ -104,6 +106,7 @@ export type Device = {
   autoDownload: boolean
   volume: number
   folder?: { id: string; name: string }
+  driveAccount?: string
   lastScan?: number
   cursor?: string
   folders?: Record<string, string>

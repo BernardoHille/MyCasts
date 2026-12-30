@@ -1,3 +1,4 @@
+import { contentVersion, type DriveFile } from '@/drive/files'
 import type { AudioFile } from '@/core/model'
 import { DEMO } from '@/core/model'
 import { UserError } from '@/core/format'
@@ -27,6 +28,7 @@ export class TransportError extends UserError {
 type Grant = { token: string; expires: number; account: string }
 let grant: Grant | undefined, refreshing: Promise<Grant> | undefined
 export function clearGrant() {
+  checked.clear()
   grant = undefined
   refreshing = undefined
 }
@@ -80,6 +82,26 @@ export async function driveRequest(
 export interface StorageProvider {
   read: (file: AudioFile, range: Interval, signal: AbortSignal) => Promise<Response>
 }
+const checked = new Map<string, number>()
+// Versions are identifiers for the cache. Ordinary heads aren't downloadable as archived revisions.
+async function checkCurrent(account: string, file: AudioFile, signal: AbortSignal) {
+  const key = account + '|' + file.key + '|' + file.version
+  if ((checked.get(key) ?? 0) > Date.now()) return
+  const result = await driveRequest(
+    account,
+    '/drive/v3/files/' +
+      file.key +
+      '?fields=size%2Cversion%2CheadRevisionId%2Cmd5Checksum%2Csha256Checksum%2Ctrashed&supportsAllDrives=true',
+    { signal },
+  )
+  if (!result.ok) throw new TransportError(result.status)
+  const meta: DriveFile = await result.json()
+  if (meta.trashed) throw new TransportError(404)
+  if (contentVersion(meta) !== file.version || Number(meta.size) !== file.size)
+    throw new TransportError(409)
+  if (checked.size > 80) checked.clear()
+  checked.set(key, Date.now() + 60000)
+}
 export function provider(account: string): StorageProvider {
   return {
     async read(file, range, signal) {
@@ -91,14 +113,10 @@ export function provider(account: string): StorageProvider {
       if (file.provider === 'demo' && DEMO) return fetch('/api/sample?size=' + file.size, init)
       if (file.provider === 'drive' && !DEMO) {
         if (!/^[\w-]{1,256}$/.test(file.key)) throw new TransportError(404)
-        const revision = file.revision ? '/revisions/' + encodeURIComponent(file.revision) : ''
+        await checkCurrent(account, file, signal)
         return driveRequest(
           account,
-          '/drive/v3/files/' +
-            file.key +
-            revision +
-            '?alt=media' +
-            (revision ? '' : '&supportsAllDrives=true'),
+          '/drive/v3/files/' + file.key + '?alt=media&supportsAllDrives=true',
           init,
         )
       }

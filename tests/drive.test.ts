@@ -1,0 +1,212 @@
+import { it, expect, describe, vi, afterEach } from 'vitest'
+import { DriveClient } from '@/drive/api'
+import { type DriveFile, toAudio, directory } from '@/drive/files'
+import { scanDrive } from '@/drive/scan'
+import { uploadFile, localSource, sessionUrl, partSize, received, type Resume } from '@/drive/upload'
+import { defaultDevice, fileKey, type Episode } from '@/core/model'
+import { clearGrant, driveRequest, TransportError, provider } from '@/media/cloud'
+const folder = { id: 'raiz', name: 'Acervo' }
+const dir = { ...folder, mimeType: directory }
+const base: DriveFile = {
+  id: 'a',
+  name: 'original.mp3',
+  mimeType: 'audio/mpeg',
+  size: '1024',
+  version: '1',
+  headRevisionId: 'v1',
+  parents: ['raiz'],
+  sha256Checksum: 'abc',
+}
+const ep: Episode = {
+  file: toAudio(base, undefined, folder.id),
+  title: 'Título preservado',
+  duration: 120000,
+  id: 'ep',
+  podcastId: 'show',
+  added: 10,
+  description: '',
+}
+function controller() {
+  return new AbortController().signal
+}
+afterEach(() => {
+  vi.unstubAllGlobals()
+  clearGrant()
+})
+describe('varredura autorizada do Drive', () => {
+  it('entra nas subpastas, ignora outros tipos e detecta renomeação e movimento sem baixar mídia', async () => {
+    const get = vi.fn(async () => dir)
+    const api = {
+      get,
+      cursor: async () => 'ultimo',
+      changes: vi.fn(),
+      async *children(id: string) {
+        if (id === folder.id) {
+          yield { ...dir, id: 'sub', name: 'Pasta' }
+          yield { ...base, id: 'x', name: 'notas.pdf', mimeType: 'application/pdf' }
+        } else {
+          yield { ...base, name: 'novo.mp3', parents: ['sub'] }
+          yield { ...base, id: 'b', name: 'segundo.mp3' }
+        }
+      },
+    }
+    const result = await scanDrive({
+      api,
+      library: [ep],
+      device: defaultDevice,
+      folder,
+      signal: controller(),
+    })
+    expect(result.checkpoint).toMatchObject({ cursor: 'ultimo', folders: { sub: 'Acervo/Pasta' } })
+    expect(result.discovered.map((x) => x.id)).toEqual(['b'])
+    expect(result.changes[0]).toMatchObject({
+      id: 'ep',
+      renamed: true,
+      moved: true,
+      replaced: false,
+      file: { name: 'novo.mp3', originalName: 'original.mp3' },
+    })
+    expect(get).toHaveBeenCalledTimes(1)
+    expect(ep.title).toBe('Título preservado')
+  })
+  it('segue páginas incrementais sem guardar itens de pastas fora do acervo e separa versões', async () => {
+    const api = {
+      get: vi.fn(),
+      cursor: vi.fn(),
+      children: vi.fn(),
+      changes: async (cursor: string) =>
+        cursor === 'antigo'
+          ? {
+              nextPageToken: 'mais',
+              changes: [{ fileId: 'x', file: { ...base, id: 'x', parents: ['outra'] } }],
+            }
+          : {
+              newStartPageToken: 'novo',
+              changes: [{ fileId: 'a', file: { ...base, sha256Checksum: 'xyz', headRevisionId: 'v2' } }],
+            },
+    }
+    const device = { ...defaultDevice, folder, cursor: 'antigo', folders: { raiz: 'Acervo' } }
+    const out = await scanDrive({ api, library: [ep], device, folder, signal: controller() })
+    expect(out.incremental).toBe(true)
+    expect(out.discovered).toHaveLength(0)
+    expect(out.changes[0].replaced).toBe(true)
+    expect(fileKey(out.changes[0].file)).not.toBe(fileKey(ep.file))
+    expect(out.checkpoint.cursor).toBe('novo')
+    expect(api.children).not.toHaveBeenCalled()
+  })
+  it('só marca como ausente depois de confirmar a falta por ID', async () => {
+    const api = {
+      async get(id: string) {
+        if (id === 'raiz') return dir
+        throw new TransportError(404)
+      },
+      cursor: async () => 'x',
+      changes: vi.fn(),
+      async *children() {
+        yield { ...base, id: 'b' }
+      },
+    }
+    const out = await scanDrive({
+      api,
+      library: [ep],
+      device: defaultDevice,
+      folder,
+      signal: controller(),
+    })
+    expect(out.changes[0]).toMatchObject({
+      missing: true,
+      file: { missing: true, key: 'a', name: base.name },
+    })
+    await expect(
+      scanDrive({ api, library: [ep], device: defaultDevice, folder, signal: AbortSignal.abort() }),
+    ).rejects.toThrow()
+  })
+  it('usa paginação no REST para grandes pastas e rejeita resultados incompletos', async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ nextPageToken: 'outros', files: [base] }))
+      .mockResolvedValueOnce(Response.json({ files: [{ ...base, id: 'b' }] }))
+      .mockResolvedValueOnce(Response.json({ incompleteSearch: true }))
+    const api = new DriveClient('conta', request)
+    const ids = []
+    for await (const f of api.children('raiz')) ids.push(f.id)
+    expect(ids).toEqual(['a', 'b'])
+    expect(request.mock.calls[1][0]).toContain('pageToken=outros')
+    await expect(api.children('raiz').next()).rejects.toThrow(/incompleta/)
+  })
+})
+describe('envio retomável sem substituir originais', () => {
+  const location = 'https://www.googleapis.com/upload/drive/v3/files?upload_id=teste'
+  const total = partSize + 500
+  const source = localSource(new Blob([new Uint8Array(total)]), 'novo.mp3', 'audio/mpeg', 'sha256:abc')
+  it('reconcilia o intervalo após falha e reutiliza o ID reservado', async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { headers: { location } }))
+      .mockRejectedValueOnce(new TypeError('interrupção'))
+      .mockResolvedValueOnce(new Response(null, { status: 308, headers: { Range: 'bytes=0-262143' } }))
+      .mockResolvedValueOnce(Response.json({ ...base, size: String(total) }))
+    const api = { request: send, generateId: vi.fn(async () => base.id), get: vi.fn() }
+    const state: Resume = {}
+    const result = await uploadFile({
+      api,
+      source,
+      state,
+      signal: controller(),
+      parent: 'raiz',
+      wait: async () => {},
+    })
+    expect(result.id).toBe('a')
+    expect(state.location).toBeUndefined()
+    expect(api.generateId).toHaveBeenCalledOnce()
+    expect(send.mock.calls[2][1].headers['Content-Range']).toBe('bytes */' + total)
+    expect(send.mock.calls[3][1].headers['Content-Range']).toBe(
+      'bytes 262144-' + (total - 1) + '/' + total,
+    )
+    expect(send.mock.calls.map((x) => x[1].method)).toEqual(['POST', 'PUT', 'PUT', 'PUT'])
+  })
+  it('não conclui se o checksum divergir nem envia tokens a outro domínio', async () => {
+    const api = {
+      request: vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ ...base, sha256Checksum: 'xyz', size: String(total) })),
+      generateId: vi.fn(),
+      get: vi.fn(),
+    }
+    await expect(
+      uploadFile({ api, source, state: { location, id: 'a' }, parent: 'raiz', signal: controller() }),
+    ).rejects.toThrow(/integridade/)
+    expect(() => sessionUrl('https://example.com/upload/drive/v3/files?upload_id=teste')).toThrow()
+    expect(() => received('bytes=32-99', 100)).toThrow()
+    await expect(driveRequest('conta', 'https://example.com/drive/v3/files')).rejects.toMatchObject({
+      status: 403,
+    })
+  })
+})
+describe('clientes OAuth', () => {
+  it('renova uma vez diante de uma autorização expirada e descarta o erro', async () => {
+    const mock = vi.fn()
+    for (const token of ['primeiro', 'segundo']) {
+      mock
+        .mockResolvedValueOnce(Response.json({ account: 'conta', token, expires: Date.now() + 3600000 }))
+        .mockResolvedValueOnce(new Response(null, { status: token === 'primeiro' ? 401 : 200 }))
+    }
+    vi.stubGlobal('fetch', mock)
+    expect((await driveRequest('conta', '/drive/v3/about')).ok).toBe(true)
+    expect(mock.mock.calls[3][1].headers.get('Authorization')).toBe('Bearer segundo')
+  })
+  it('nega conteúdo modificado antes de misturar novos bytes no cache', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          Response.json({ account: 'conta', token: 'falso', expires: Date.now() + 3600000 }),
+        )
+        .mockResolvedValueOnce(Response.json({ ...base, headRevisionId: 'alterado' })),
+    )
+    await expect(
+      provider('conta').read(ep.file, { start: 0, end: 512 }, controller()),
+    ).rejects.toMatchObject({ status: 409 })
+  })
+})
