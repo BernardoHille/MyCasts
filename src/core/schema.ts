@@ -112,6 +112,12 @@ const schemas = {
     started: time,
   }),
   sessions: z.strictObject({
+    from: time.optional(),
+    completed: active.optional(),
+    bins: z
+      .array(z.strictObject({ at: time, elapsed: time, consumed: time, saved: time }))
+      .max(1000)
+      .optional(),
     id,
     episodeId: id,
     session: id,

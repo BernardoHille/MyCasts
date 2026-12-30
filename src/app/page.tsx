@@ -1,4 +1,5 @@
 'use client'
+import { Stats, Year } from '@/ui/stats'
 import { Preserve } from '@/ui/preserve'
 import { Feeds, FeedWatcher } from '@/ui/feeds'
 import { ImportPage } from '@/ui/import'
@@ -25,6 +26,10 @@ import { Dialogs } from '@/ui/dialogs'
 function Content() {
   const page = useUI((s) => s.page)
   switch (page) {
+    case 'stats':
+      return <Stats />
+    case 'year':
+      return <Year />
     case 'preserve':
       return <Preserve />
     case 'rss':

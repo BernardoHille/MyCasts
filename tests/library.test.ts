@@ -63,3 +63,13 @@ describe('biblioteca pessoal', () => {
     expect(move(ids, 0, -1)).toEqual(['a', 'b', 'c'])
   })
 })
+it('aceita anos sem dia apenas ao selecionar o ano inteiro e não usa a data de adição', () => {
+  const items = [
+    { ...ep, published: undefined, year: 2012 },
+    { ...ep, published: '2012-11-18' },
+    { ...ep, published: undefined, year: undefined },
+  ]
+  expect(timeTravel(items, lib, '2012-01-01', '2012-12-31', '', false)).toEqual([items[1], items[0]])
+  expect(timeTravel(items, lib, '2012-03-01', '2012-12-31', '', false)).toEqual([items[1]])
+  expect(timeTravel(items, lib, '', '', '', false)).toHaveLength(2)
+})

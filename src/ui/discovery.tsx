@@ -1,7 +1,15 @@
 import { useState, useDeferredValue, useEffect, useMemo, useRef } from 'react'
 import { ArrowUpLeft, CalendarClock, History, ListPlus, Search as SearchIcon, X } from 'lucide-react'
 import { count, fold } from '@/core/format'
-import { alphabetical, byAdded, newest, searchIndex, summaries, timeTravel } from '@/core/library'
+import {
+  publicationYear,
+  alphabetical,
+  byAdded,
+  newest,
+  searchIndex,
+  summaries,
+  timeTravel,
+} from '@/core/library'
 import { devicePrefs, settings, useData, warn } from '@/data/store'
 import { go, modal, setUI, useUI } from './nav'
 import { Heading, Icon, Section, Button, Empty, Field, Select } from './base'
@@ -201,9 +209,7 @@ export function TimeMachine() {
   const id = useUI((s) => s.id),
     lib = useData((s) => s.lib)
   const items = Object.values(lib.episodes)
-  const years = [...new Set(items.map((e) => e.published?.slice(0, 4) || '').filter(Boolean))]
-    .sort()
-    .reverse()
+  const years = [...new Set(items.map(publicationYear).filter(Boolean))].sort().reverse()
   const [start, setStart] = useState(years.includes(id) ? id + '-01-01' : ''),
     [end, setEnd] = useState(years.includes(id) ? id + '-12-31' : '')
   const [show, setShow] = useState(''),
@@ -274,7 +280,7 @@ export function TimeMachine() {
             <p className={invalid ? 'error' : 'note'}>
               {invalid
                 ? 'Escolha uma data final posterior ou igual à inicial.'
-                : 'Em ordem de publicação original. Os episódios sem data ficam de fora.'}
+                : 'Em ordem de publicação original. Episódios com apenas o ano aparecem no fim de cada ano completo.'}
             </p>
             {ids.length > 0 && (
               <PlaySet ids={ids}>

@@ -65,7 +65,11 @@ export type Progress = {
   sequence: number
   started: number
 }
+export type IntervalLog = { at: number; elapsed: number; consumed: number; saved: number }
 export type Listening = {
+  from?: number
+  bins?: IntervalLog[]
+  completed?: boolean
   id: ID
   episodeId: ID
   session: ID

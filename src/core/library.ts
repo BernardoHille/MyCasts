@@ -8,8 +8,10 @@ export const numbered = (a: Episode, b: Episode) =>
   alphabetical.compare(a.season ?? '', b.season ?? '') ||
   alphabetical.compare(a.number ?? '', b.number ?? '') ||
   -newest(a, b)
+export const publicationYear = (e: Episode) => e.published?.slice(0, 4) || (e.year ? String(e.year) : '')
+const dateOrder = (ep: Episode) => ep.published || (ep.year ? String(ep.year) + '-99' : '99999')
 export const chronological = (a: Episode, b: Episode) =>
-  !a.published ? (b.published ? 1 : 0) : !b.published ? -1 : -newest(a, b)
+  dateOrder(a).localeCompare(dateOrder(b)) || alphabetical.compare(a.number ?? '', b.number ?? '')
 export const byAdded = (a: { added: number }, b: { added: number }) => b.added - a.added
 export const inProgress = (p?: Progress) => !!p && !p.completed && p.position > 0
 export const unplayed = (p?: Progress) => !p || (!p.completed && !p.position)
@@ -201,9 +203,11 @@ export function timeTravel(
   return episodes
     .filter(
       (e) =>
-        !!e.published &&
-        (!from || e.published >= from) &&
-        (!to || e.published <= to) &&
+        (e.published
+          ? (!from || e.published >= from) && (!to || e.published <= to)
+          : !!e.year &&
+            (!from || String(e.year) + '-01-01' >= from) &&
+            (!to || String(e.year) + '-12-31' <= to)) &&
         (!podcast || e.podcastId === podcast) &&
         (!onlyNew || unplayed(lib.progress[e.id])),
     )

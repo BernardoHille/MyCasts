@@ -8,6 +8,7 @@ import {
   type Listening,
   type Progress,
 } from '@/core/model'
+import { recordInterval } from '@/core/stats'
 import { shuffle, errorMessage } from '@/core/format'
 import {
   data,
@@ -214,6 +215,10 @@ export class AudioEngine {
     this.unsub = useData.subscribe((s, was) => {
       if (!s.account) return
       if (s.lib.settings !== was.lib.settings || s.lib.podcasts !== was.lib.podcasts) {
+        if (settings(s).history !== settings(was).history && this.session) {
+          this.newSession(this.session.episodeId, playback().position)
+          this.resetClock()
+        }
         const show = this.current()?.podcastId ?? ''
         const preferred = s.lib.podcasts[show]?.speed ?? settings(s).speed
         if (preferred !== playback().speed) {
@@ -349,6 +354,8 @@ export class AudioEngine {
     this.session = {
       id: session,
       episodeId: id,
+      from: position,
+      bins: [],
       session,
       started: now,
       ended: now,
@@ -495,8 +502,8 @@ export class AudioEngine {
       wall = performance.now()
     if (this.lastWall) {
       const delta = listened(this.lastPosition, pos, wall - this.lastWall, audio.playbackRate)
-      s.elapsed += delta.elapsed
-      s.consumed += delta.consumed
+      if (settings().history && delta.elapsed > 0)
+        recordInterval(s, Date.now(), delta.elapsed, delta.consumed)
       if (delta.consumed > 0) this.dirty = true
     }
     this.lastPosition = pos
@@ -531,7 +538,18 @@ export class AudioEngine {
     if (settings().history && s.elapsed > 0)
       items.push({
         kind: 'sessions',
-        data: { ...s, elapsed: Math.round(s.elapsed), consumed: Math.round(s.consumed) },
+        data: {
+          ...s,
+          completed: action === 'finish' || done(p.position, p.duration, settings().finish),
+          bins: s.bins?.map((b) => ({
+            at: b.at,
+            elapsed: Math.round(b.elapsed),
+            consumed: Math.round(b.consumed),
+            saved: Math.round(b.saved),
+          })),
+          elapsed: Math.round(s.elapsed),
+          consumed: Math.round(s.consumed),
+        },
       })
     void mutate(items, action !== 'tick').catch(warn)
     this.lastSave = now

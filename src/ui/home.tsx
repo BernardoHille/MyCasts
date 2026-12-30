@@ -9,7 +9,7 @@ import {
   CalendarClock,
 } from 'lucide-react'
 import { useData, queue } from '@/data/store'
-import { byAdded, inProgress, summaries, unplayed } from '@/core/library'
+import { publicationYear, byAdded, inProgress, summaries, unplayed } from '@/core/library'
 import { type Library, type Episode } from '@/core/model'
 import { player } from '@/media/engine'
 import { Heading, Shelf, Section, ImportButton, Button, Empty } from './base'
@@ -191,13 +191,7 @@ export function Explore() {
   const lib = useData((s) => s.lib),
     q = useData(queue)
   const list = (key: Collection) => collect(lib, q.items, key)
-  const years = [
-    ...new Set(
-      Object.values(lib.episodes)
-        .map((e) => e.published?.slice(0, 4))
-        .filter(Boolean),
-    ),
-  ].sort()
+  const years = [...new Set(Object.values(lib.episodes).map(publicationYear).filter(Boolean))].sort()
   const all = list('recent')
   return (
     <>
