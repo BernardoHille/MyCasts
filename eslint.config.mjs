@@ -11,6 +11,8 @@ export default defineConfig([
     'coverage/**',
     'next-env.d.ts',
     '.next/**',
+    '.next-demo/**',
+    '.generated/**',
     '.local/**',
   ]),
   ...ts.configs.recommended,

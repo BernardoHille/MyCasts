@@ -1,5 +1,7 @@
 node_modules/
 .next/
+.next-demo/
+.generated/
 out/
 dist/
 .env*

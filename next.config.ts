@@ -1,7 +1,11 @@
 import type { NextConfig } from 'next'
 const config: NextConfig = {
   poweredByHeader: false,
+  distDir: process.env.NEXT_PUBLIC_DEMO === 'true' ? '.next-demo' : '.next',
   devIndicators: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
+  logging: { incomingRequests: false },
   async headers() {
     return [
       {

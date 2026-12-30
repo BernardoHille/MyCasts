@@ -59,7 +59,7 @@ export async function saveOriginal(db: LibraryDB, episode: Episode) {
   await check.body?.cancel()
   const a = document.createElement('a')
   a.href = url + '&save=1'
-  a.download = episode.file.name
+  // Let the worker set Content-Disposition. Chromium can bypass FetchEvent for a[download].
   document.body.appendChild(a)
   a.click()
   a.remove()

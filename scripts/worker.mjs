@@ -8,7 +8,11 @@ await build({
   bundle: true,
   platform: 'browser',
   target: 'es2022',
-  outfile: 'public/sw.js',
+  outfile:
+    '.generated/' +
+    (process.env.NEXT_PUBLIC_DEMO === 'true' ? 'demo' : 'private') +
+    (dev ? '-dev' : '-build') +
+    '.js',
   minify: true,
   legalComments: 'inline',
   define: {
