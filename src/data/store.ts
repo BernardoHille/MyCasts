@@ -1,0 +1,343 @@
+import { create } from 'zustand'
+import {
+  defaultDevice,
+  defaultQueue,
+  defaultSettings,
+  DEMO,
+  emptyLibrary,
+  singleton,
+  uuid,
+  type Account,
+  type Device,
+  type Entities,
+  type Kind,
+  type Library,
+  type Settings,
+  type Queue,
+  type Episode,
+} from '@/core/model'
+import { access, database, type LibraryDB, type Download, type LocalRow, type Active } from './db'
+import { apply, changes, exchange, readLibrary, rowKey, send, SyncError, type Update } from './sync'
+import { newer } from './conflict'
+import { DownloadManager } from '@/media/downloads'
+import { cacheBudget } from '@/media/cache'
+import { installWorker } from '@/media/bridge'
+import { errorMessage } from '@/core/format'
+interface Data {
+  lib: Library
+  device: Device
+  account?: Account
+  ready: boolean
+  error: string
+  online: boolean
+  offlineMode: boolean
+  sync: 'idle' | 'syncing' | 'failed' | 'expired'
+  lastSync?: number
+  notice: string
+  downloads: Download[]
+  downloadSpeed: number
+  worker?: ServiceWorkerRegistration
+  canPlay: boolean
+  pending: number
+}
+const initial: Data = {
+  lib: emptyLibrary(),
+  device: defaultDevice,
+  ready: false,
+  error: '',
+  online: true,
+  offlineMode: false,
+  sync: 'idle',
+  notice: '',
+  downloads: [],
+  downloadSpeed: 0,
+  canPlay: true,
+  pending: 0,
+}
+export const useData = create<Data>(() => initial)
+export const data = useData.getState
+export const update = useData.setState
+export const settings = (s: Data = data()) => s.lib.settings[singleton] ?? defaultSettings
+export const queue = (s: Data = data()) => s.lib.queue[singleton] ?? defaultQueue
+export const localDB = (): LibraryDB => {
+  const account = data().account
+  if (!account) throw Error('Sessão indisponível')
+  return database(account.id)
+}
+let toastTimer: ReturnType<typeof setTimeout> | undefined
+export function notify(notice: string) {
+  clearTimeout(toastTimer)
+  update({ notice })
+  toastTimer = setTimeout(() => update({ notice: '' }), 4100)
+}
+export function warn(e: unknown) {
+  notify(errorMessage(e))
+}
+let stamp = 0
+let channel: BroadcastChannel | undefined
+let writing = Promise.resolve(),
+  syncing: Promise<void> | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+let manager: DownloadManager | undefined
+let abort = new AbortController()
+function broadcast(rows: { key?: string; kind: Kind; id: string }[]) {
+  if (rows.length) channel?.postMessage({ type: 'rows', keys: rows.map(rowKey) })
+}
+const pendingCount = async (db: LibraryDB) =>
+  update({
+    pending: await db.rows
+      .where('[pending+changed]')
+      .between([1, 0], [1, Number.MAX_SAFE_INTEGER])
+      .count(),
+  })
+export function mutate(items: Update[], urgent = false) {
+  if (!items.length) return Promise.resolve()
+  const db = localDB()
+  const rows = items.map((item) => {
+    stamp = Math.max(stamp + 1, Date.now())
+    const id = item.data?.id ?? ('id' in item ? item.id : '')
+    return {
+      kind: item.kind,
+      data: item.data,
+      id,
+      key: rowKey({ kind: item.kind, id }),
+      revision: 0,
+      changed: stamp,
+      pending: DEMO ? 0 : 1,
+    } as LocalRow
+  })
+  update((s) => ({ lib: apply(s.lib, rows) }))
+  const saved = writing.then(async () => {
+    await db.transaction('rw', db.rows, async () => {
+      const previous = await db.rows.bulkGet(rows.map((r) => r.key))
+      const out = rows.filter((r, i) => {
+        r.revision = previous[i]?.revision ?? 0
+        return newer(r, previous[i])
+      })
+      await db.rows.bulkPut(out)
+    })
+    broadcast(rows)
+    if (!DEMO) {
+      await pendingCount(db)
+      if (urgent) {
+        clearTimeout(timer)
+        timer = undefined
+        void syncNow()
+      } else if (!timer)
+        timer = setTimeout(() => {
+          timer = undefined
+          void syncNow()
+        }, 18000)
+    }
+  })
+  writing = saved.catch(() => {
+    notify('Não foi possível gravar no aparelho. Confira o espaço disponível.')
+    update({ sync: 'failed' })
+  })
+  return saved
+}
+export function put<K extends Kind>(kind: K, value: Entities[K], urgent = false) {
+  return mutate([{ kind, data: value } as Update], urgent)
+}
+export function erase(kind: Kind, id: string) {
+  return mutate([{ kind, id, data: null }], true)
+}
+export function preferences(p: Partial<Settings>) {
+  return put('settings', { ...settings(), ...p }, true)
+}
+export function setQueue(q: Queue) {
+  return put('queue', q, true)
+}
+export async function devicePrefs(p: Partial<Device>) {
+  const device = { ...data().device, ...p }
+  update({ device })
+  await localDB().meta.put({ id: 'device', value: device })
+  if ('trusted' in p) await access.active.update('active', { trusted: device.trusted })
+}
+export function downloads() {
+  if (!manager) throw Error('Downloads indisponíveis')
+  return manager
+}
+export async function download(items: Episode[]) {
+  if (!data().canPlay) {
+    notify('O navegador não permite downloads offline nesta conexão.')
+    return
+  }
+  await downloads().add(items)
+}
+export function syncNow() {
+  if (DEMO || !data().online || !data().account || abort.signal.aborted) return Promise.resolve()
+  if (syncing) return syncing
+  const db = localDB(),
+    signal = abort.signal
+  const run = async () => {
+    await writing
+    if (signal.aborted) return
+    update({ sync: 'syncing' })
+    try {
+      await exchange(
+        db,
+        send,
+        (rows) => {
+          update((s) => ({ lib: apply(s.lib, rows) }))
+          broadcast(rows)
+        },
+        signal,
+      )
+      if (!signal.aborted) {
+        await pendingCount(db)
+        update({ sync: 'idle', lastSync: Date.now(), offlineMode: false })
+      }
+    } catch (e) {
+      if (signal.aborted) return
+      const expired = e instanceof SyncError && [401, 403].includes(e.status)
+      update({ sync: expired ? 'expired' : 'failed' })
+      if (expired && !(await access.active.get('active'))?.trusted) lock()
+    }
+  }
+  syncing = Promise.resolve()
+    .then(() => (navigator.locks ? navigator.locks.request('mc-sync-' + db.owner, run) : run()))
+    .finally(() => {
+      syncing = undefined
+    })
+  return syncing
+}
+export async function identify() {
+  if (DEMO) return { id: 'demo', name: 'Demonstração', email: '' } as Account
+  const res = await fetch('/api/session', { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+  if (res.status === 401 || res.status === 403) return
+  if (!res.ok) throw new SyncError(res.status)
+  return (await res.json()) as Account
+}
+export async function bootstrap(onReady: () => void, onLock: () => void) {
+  abort = new AbortController()
+  const { signal } = abort
+  const offline = () => update({ online: false })
+  const online = () => {
+    update({ online: true })
+    void syncNow()
+    void manager?.pump()
+  }
+  window.addEventListener('offline', offline, { signal })
+  window.addEventListener('online', online, { signal })
+  signal.addEventListener('abort', onLock, { once: true })
+  const worker = installWorker((reg) => update({ worker: reg }))
+    .then((canPlay) => update({ canPlay }))
+    .catch(() => update({ canPlay: false }))
+  try {
+    const active = await access.active.get('active')
+    let account: Account | undefined,
+      offlineMode = false
+    try {
+      if (!navigator.onLine && !DEMO) throw new Error()
+      account = await identify()
+    } catch {
+      if (!active?.trusted || active.account.id === 'demo' || DEMO) {
+        update({ ready: true, error: 'Conecte-se à internet para entrar neste aparelho.' })
+        return
+      }
+      account = active.account
+      offlineMode = true
+    }
+    if (signal.aborted) return
+    if (!account) {
+      await access.active.delete('active')
+      update({ ready: true })
+      return
+    }
+    const db = database(account.id)
+    const old = active?.account.id === account.id ? active : undefined
+    const device = (await db.read('device')) ?? {
+      ...defaultDevice,
+      trusted: DEMO,
+      cacheMB: Math.floor(
+        (await cacheBudget(matchMedia('(max-width: 760px)').matches ? 1024 : 5120)) / 1024 ** 2,
+      ),
+    }
+    const current: Active = {
+      id: 'active',
+      account,
+      nonce: old?.nonce ?? uuid(),
+      trusted: device.trusted,
+      lastVerified: offlineMode ? old!.lastVerified : Date.now(),
+    }
+    if (signal.aborted) return
+    await access.active.put(current)
+    let seeded = false
+    if (DEMO && !(await db.read('init'))) {
+      const { demoLibrary } = await import('./demo')
+      const demo = demoLibrary()
+      await db.transaction('rw', [db.rows, db.meta], async () => {
+        if (await db.read('init')) return
+        await db.rows.bulkPut(
+          changes(demo, Date.now()).map((r) => ({ ...r, key: rowKey(r), pending: 0 })),
+        )
+        await db.meta.put({ id: 'init', value: true })
+        seeded = true
+      })
+    }
+    const lib = await readLibrary(db)
+    if (signal.aborted) return
+    update({ account, lib, device, ready: true, online: navigator.onLine, offlineMode })
+    if (typeof BroadcastChannel !== 'undefined') {
+      channel = new BroadcastChannel('mc-library-' + account.id)
+      channel.onmessage = async (e) => {
+        if (e.data.type === 'lock') {
+          lock(false)
+          return
+        }
+        if (e.data.type === 'rows') {
+          const rows = (await db.rows.bulkGet(e.data.keys)).filter((r): r is LocalRow => !!r)
+          if (!signal.aborted) update((s) => ({ lib: apply(s.lib, rows) }))
+        }
+      }
+    }
+    manager = new DownloadManager(
+      db,
+      (id) => data().lib.episodes[id],
+      (downloads, downloadSpeed) => update({ downloads, downloadSpeed }),
+    )
+    onReady()
+    if (!DEMO) {
+      const interval = setInterval(() => {
+        if (!document.hidden) void syncNow()
+      }, 60000)
+      signal.addEventListener('abort', () => clearInterval(interval))
+      void syncNow()
+    }
+    await worker
+    if (signal.aborted || !data().canPlay) return
+    await manager?.init()
+    if (seeded && manager) {
+      const sample = Object.values(lib.episodes).find((ep) => ep.duration <= 24000)
+      if (sample) await manager.add([sample])
+    }
+  } catch (e) {
+    if (!signal.aborted)
+      update({
+        ready: true,
+        error: errorMessage(
+          e,
+          'Não foi possível abrir os dados locais. Verifique as permissões de armazenamento e recarregue.',
+        ),
+      })
+  }
+}
+export function lock(announce = true) {
+  if (announce) channel?.postMessage({ type: 'lock' })
+  abort.abort()
+  clearTimeout(timer)
+  channel?.close()
+  manager?.dispose()
+  manager = undefined
+  navigator.serviceWorker?.controller?.postMessage({ type: 'logout' })
+  void access.active.delete('active')
+  update({ ...initial, ready: true })
+}
+export function dispose() {
+  abort.abort()
+  clearTimeout(timer)
+  channel?.close()
+  manager?.dispose()
+  manager = undefined
+}
