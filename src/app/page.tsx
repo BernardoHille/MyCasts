@@ -14,10 +14,23 @@ import {
 } from '@/ui/library'
 import { Search, TimeMachine } from '@/ui/discovery'
 import { useUI } from '@/ui/nav'
+import { SettingsPage, Privacy, About } from '@/ui/settings'
+import { Downloads } from '@/ui/downloads'
+import { Storage } from '@/ui/storage'
 import { Dialogs } from '@/ui/dialogs'
 function Content() {
   const page = useUI((s) => s.page)
   switch (page) {
+    case 'settings':
+      return <SettingsPage />
+    case 'privacy':
+      return <Privacy />
+    case 'about':
+      return <About />
+    case 'downloads':
+      return <Downloads />
+    case 'storage':
+      return <Storage />
     case 'search':
       return <Search />
     case 'time':

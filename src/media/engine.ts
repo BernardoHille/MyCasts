@@ -213,6 +213,17 @@ export class AudioEngine {
     this.timer = setInterval(() => this.checkTimer(), 1000)
     this.unsub = useData.subscribe((s, was) => {
       if (!s.account) return
+      if (s.lib.settings !== was.lib.settings || s.lib.podcasts !== was.lib.podcasts) {
+        const show = this.current()?.podcastId ?? ''
+        const preferred = s.lib.podcasts[show]?.speed ?? settings(s).speed
+        if (preferred !== playback().speed) {
+          this.tick()
+          patch({ speed: preferred })
+          audio.playbackRate = preferred
+          this.resetClock()
+          this.mediaPosition()
+        }
+      }
       if (
         s.lib.queue !== was.lib.queue ||
         s.lib.progress !== was.lib.progress ||
@@ -321,7 +332,13 @@ export class AudioEngine {
     const next = lib.episodes[queue().items[0]]
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; type?: string } })
       .connection
-    if (!next || !online || !mayPrefetch(device.saveData, connection)) return
+    if (!online || !mayPrefetch(device.saveData, connection)) return
+    const ep = this.current()
+    if (ep && device.preloadCurrent && device.cacheMB && ep.duration > 0)
+      void prefetch(localDB(), ep, Math.min(ep.duration - 1, playback().position + 80000)).catch(
+        () => {},
+      )
+    if (!next) return
     if (device.autoDownload) void download([next]).catch(warn)
     else if (device.preload && device.cacheMB) void prefetch(localDB(), next).catch(() => {})
   }

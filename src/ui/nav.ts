@@ -52,6 +52,7 @@ interface UI {
   queueOpen: boolean
   collapsed: boolean
   query: string
+  install?: Event & { prompt: () => Promise<unknown> }
   files?: File[]
 }
 export const useUI = create<UI>(() => ({

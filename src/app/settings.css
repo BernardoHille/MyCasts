@@ -1,0 +1,282 @@
+.preferencesBody {
+  width: min(100%, 880px);
+  margin: 0 auto;
+}
+.preferencesBody .sectionHead,
+.downloadOverview {
+  margin-bottom: 14px;
+}
+.preferencesBody .section + .section {
+  margin-top: 32px;
+  padding-top: 0;
+  border-top: none;
+}
+.preferencesBody .sectionHead h2 {
+  font-size: 21px;
+  letter-spacing: -0.033em;
+}
+.setting,
+.downloadOverview,
+.transfer,
+.transferActions,
+.customBudget,
+.settingAccount {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.setting {
+  min-height: 55px;
+  text-align: left;
+  justify-content: flex-start;
+  padding: 13px 0;
+  width: 100%;
+  font-size: 14px;
+  color: var(--muted);
+  min-width: 0;
+}
+.setting + .setting,
+.setting + .customBudget,
+.customBudget + .setting,
+.transfer + .transfer {
+  border-top: 1px solid var(--border);
+}
+.setting > svg {
+  color: var(--accent);
+}
+.setting > span:not(.settingInfo) {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+  max-width: 42%;
+}
+.setting .nextArrow {
+  color: var(--muted);
+}
+.setting .select {
+  flex-shrink: 0;
+  max-width: min(45%, 280px);
+}
+.settingInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.settingInfo strong {
+  font-size: 15px;
+  font-weight: 525;
+  color: var(--fg);
+}
+.settingInfo small {
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 72ch;
+}
+.destructive strong,
+.destructive svg {
+  color: var(--accent);
+}
+.setting > .cover {
+  width: 42px;
+  border-radius: 6px;
+}
+.settingAccount {
+  justify-content: flex-start;
+  background: var(--surface);
+  border-radius: 11px;
+  padding: 16px 20px;
+  margin-bottom: 28px;
+}
+.settingAccount .avatar {
+  width: 49px;
+  height: 49px;
+  font-size: 21px;
+}
+.settingAccount .clip {
+  flex: 1;
+}
+.settingAccount .clip strong {
+  font-size: 17px;
+  font-weight: 615;
+}
+.settingAccount .clip small {
+  margin-top: 4px;
+}
+.settingAccount > .btn {
+  max-width: 43%;
+}
+.blockHint {
+  margin-top: 13px;
+}
+.customBudget {
+  padding-block: 12px;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+.diskFigure {
+  margin-bottom: 11px;
+  padding: 10px 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.diskFigure strong {
+  color: var(--fg);
+  font-size: 25px;
+  font-weight: 660;
+  letter-spacing: -0.035em;
+}
+.diskBar {
+  width: 100%;
+  background: var(--inset);
+  height: 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  margin: 11px 0;
+}
+.diskBar span {
+  display: block;
+  height: 100%;
+  min-width: 3px;
+  background: var(--pink);
+  border-radius: 4px;
+}
+.downloadOverview {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.downloadsPage .chips {
+  margin-bottom: 12px;
+}
+.downloadsPage .section > .btn {
+  margin-top: 18px;
+}
+.transfer {
+  min-height: 78px;
+  padding: 12px 0;
+}
+.transfer .cover {
+  width: 56px;
+  border-radius: 6px;
+}
+.transferInfo {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.transferInfo strong {
+  font-size: 15px;
+  font-weight: 580;
+}
+.transferInfo small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 3px 0 7px;
+}
+.transferActions {
+  gap: 5px;
+}
+.taskList {
+  max-height: 48vh;
+  overflow-y: auto;
+}
+.taskList + .note {
+  margin-top: 10px;
+}
+@media (hover: hover) {
+  button.setting:not(:disabled):hover strong {
+    color: var(--accent);
+  }
+}
+@media (max-width: 760px) {
+  .preferencesBody .section + .section {
+    margin-top: 25px;
+  }
+  .preferencesBody .sectionHead {
+    margin-bottom: 5px;
+  }
+  .preferencesBody .sectionHead h2 {
+    font-size: 20px;
+  }
+  .setting {
+    gap: 11px;
+    min-height: 56px;
+    padding-block: 14px;
+  }
+  .settingAccount {
+    padding: 15px;
+    gap: 11px;
+  }
+  .settingAccount .avatar {
+    width: 41px;
+    height: 41px;
+  }
+  .settingAccount .clip strong {
+    font-size: 16px;
+  }
+  .settingAccount .btn {
+    padding-inline: 10px;
+  }
+  .settingInfo strong {
+    font-size: 15px;
+  }
+  .settingInfo small {
+    font-size: 13px;
+  }
+  .setting .select {
+    max-width: 47%;
+    padding-left: 10px;
+  }
+  .downloadOverview {
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .downloadOverview .flow {
+    width: 100%;
+  }
+  .downloadOverview .flow > .btn {
+    flex: 1;
+    min-height: 43px;
+  }
+  .transfer {
+    gap: 11px;
+  }
+  .transfer .cover {
+    width: 45px;
+  }
+  .transferActions {
+    gap: 0;
+    margin-right: -8px;
+  }
+  .transferInfo strong {
+    font-size: 14px;
+  }
+  .downloadsPage .rowFlags .icon {
+    min-width: 37px;
+  }
+  .downloadsPage .rowFlags {
+    gap: 3px;
+  }
+}
+.settingAccount .clip small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.downloadsPage .rowFlags > .downloaded {
+  display: none;
+}
+.downloadsPage .rowFlags .icon {
+  order: 2;
+}
+.downloadsPage .transferInfo small {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1200px) {
+  .downloadsPage .transferInfo .progressBar {
+    max-width: 72%;
+  }
+}

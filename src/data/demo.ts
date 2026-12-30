@@ -133,9 +133,13 @@ export function demoLibrary(now = Date.now()): Library {
           ? minutes[i] * 60 + 12
           : i === 11 && j === 0
             ? 24
-            : i === 3 && j === 6
-              ? 3 * 3600 + 420
-              : 60 * (12 + ((i * 7 + j * 13) % 71))
+            : i === 4 && j === 5
+              ? 81
+              : i === 8 && j === 4
+                ? 66
+                : i === 3 && j === 6
+                  ? 3 * 3600 + 420
+                  : 60 * (12 + ((i * 7 + j * 13) % 71))
       const episode: Episode = {
         id: id(100 + i * 10 + j),
         podcastId: podcast.id,

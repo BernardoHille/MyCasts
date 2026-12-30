@@ -165,6 +165,9 @@ export async function download(items: Episode[]) {
   }
   await downloads().add(items)
 }
+export async function flushLocal() {
+  await writing
+}
 export function syncNow() {
   if (DEMO || !data().online || !data().account || abort.signal.aborted) return Promise.resolve()
   if (syncing) return syncing
@@ -309,8 +312,8 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
     if (signal.aborted || !data().canPlay) return
     await manager?.init()
     if (seeded && manager) {
-      const sample = Object.values(lib.episodes).find((ep) => ep.duration <= 24000)
-      if (sample) await manager.add([sample])
+      const samples = Object.values(lib.episodes).filter((ep) => ep.duration <= 90000)
+      if (samples.length) await manager.add(samples)
     }
   } catch (e) {
     if (!signal.aborted)

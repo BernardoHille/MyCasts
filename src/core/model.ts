@@ -99,6 +99,7 @@ export type Settings = {
 export type Device = {
   cacheMB: number
   preload: boolean
+  preloadCurrent?: boolean
   saveData: boolean
   autoDownload: boolean
   volume: number
@@ -134,6 +135,7 @@ export const defaultQueue: Queue = { id: singleton, items: [], past: [], repeat:
 export const defaultDevice: Device = {
   cacheMB: 1024,
   preload: false,
+  preloadCurrent: false,
   saveData: true,
   autoDownload: false,
   volume: 0.65,

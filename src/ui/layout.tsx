@@ -278,11 +278,15 @@ function Login() {
         <Brand />
         <h1>Sua biblioteca</h1>
         <p>Entre com a conta vinculada ao MyCasts.</p>
-        <Button disabled={loading} className="google" onClick={() => void login()}>
-          <KeyRound size={19} />
-          Entrar com Google
-        </Button>
-        <div className="or">ou use seu e-mail</div>
+        {process.env.NEXT_PUBLIC_GOOGLE_LOGIN === 'true' && (
+          <>
+            <Button disabled={loading} className="google" onClick={() => void login()}>
+              <KeyRound size={19} />
+              Entrar com Google
+            </Button>
+            <div className="or">ou use seu e-mail</div>
+          </>
+        )}
         <form onSubmit={login}>
           <Field label="E-mail">
             <input type="email" required autoComplete="email" name="email" />
@@ -370,9 +374,21 @@ export function Shell({ children, dialogs }: { children: ReactNode; dialogs: Rea
     const keyDown = (e: KeyboardEvent) => {
       if (data().account) keys(e)
     }
+    const prompt = (e: Event) => {
+      e.preventDefault()
+      setUI({ install: e as Event & { prompt: () => Promise<unknown> } })
+    }
+    const installed = () => {
+      setUI({ install: undefined })
+      notify('MyCasts instalado.')
+    }
+    window.addEventListener('appinstalled', installed)
+    window.addEventListener('beforeinstallprompt', prompt)
     window.addEventListener('popstate', parseHash)
     window.addEventListener('keydown', keyDown)
     return () => {
+      window.removeEventListener('appinstalled', installed)
+      window.removeEventListener('beforeinstallprompt', prompt)
       clearTimeout(startup)
       window.removeEventListener('popstate', parseHash)
       window.removeEventListener('keydown', keyDown)
@@ -381,7 +397,9 @@ export function Shell({ children, dialogs }: { children: ReactNode; dialogs: Rea
   }, [])
   useEffect(() => {
     if (!account) return
-    localStorage.setItem('mc-theme', theme)
+    try {
+      localStorage.setItem('mc-theme', theme)
+    } catch {}
     if (theme === 'system') delete document.documentElement.dataset.theme
     else document.documentElement.dataset.theme = theme
     const color = getComputedStyle(document.documentElement).getPropertyValue('--bg')
