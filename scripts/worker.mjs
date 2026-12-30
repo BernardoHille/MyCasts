@@ -1,5 +1,8 @@
 import { build } from 'esbuild'
 import { randomUUID } from 'node:crypto'
+import env from '@next/env'
+const dev = process.argv.includes('--dev')
+env.loadEnvConfig(process.cwd(), dev)
 await build({
   entryPoints: ['src/worker/index.ts'],
   bundle: true,
@@ -9,6 +12,7 @@ await build({
   minify: true,
   legalComments: 'inline',
   define: {
+    __DEV__: JSON.stringify(dev),
     __VERSION__: JSON.stringify(randomUUID()),
     'process.env.NEXT_PUBLIC_DEMO': JSON.stringify(process.env.NEXT_PUBLIC_DEMO ?? 'false'),
   },

@@ -1,0 +1,70 @@
+import { access, type LibraryDB } from '@/data/db'
+import { fileKey, type Episode } from '@/core/model'
+import { UserError } from '@/core/format'
+import { TransportError } from './cloud'
+import { blockRange, CHUNK } from './range'
+export async function installWorker(onUpdate: (reg: ServiceWorkerRegistration) => void) {
+  if (!('serviceWorker' in navigator)) return false
+  const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+  if (reg.waiting) onUpdate(reg)
+  reg.addEventListener('updatefound', () => {
+    const next = reg.installing
+    next?.addEventListener('statechange', () => {
+      if (next.state === 'installed' && navigator.serviceWorker.controller) onUpdate(reg)
+    })
+  })
+  await navigator.serviceWorker.ready
+  return true
+}
+export async function mediaURL(db: LibraryDB, episode: Episode) {
+  if (!navigator.serviceWorker?.controller) {
+    if (!navigator.serviceWorker)
+      throw new UserError('Use HTTPS em um navegador com suporte a service workers.')
+    await new Promise<void>((ok, fail) => {
+      const timer = setTimeout(
+        () => fail(new UserError('O reprodutor ainda não está pronto. Atualize o aplicativo.')),
+        10000,
+      )
+      navigator.serviceWorker.addEventListener(
+        'controllerchange',
+        () => {
+          clearTimeout(timer)
+          ok()
+        },
+        { once: true },
+      )
+    })
+  }
+  const active = await access.active.get('active')
+  if (!active || active.account.id !== db.owner) throw new TransportError(401)
+  const { id, file } = episode
+  await db.media.put({ id, file, key: fileKey(file) })
+  return '/media/' + id + '?v=' + active.nonce
+}
+export async function requestChunk(url: string, total: number, index: number, signal: AbortSignal) {
+  const { start, end } = blockRange(index, total)
+  const result = await fetch(url, {
+    signal,
+    headers: { Range: 'bytes=' + start + '-' + end, 'X-Download': '1' },
+    cache: 'no-store',
+  })
+  if (result.status !== 206) throw new TransportError(result.ok ? 409 : result.status)
+  if ((await result.arrayBuffer()).byteLength !== end - start + 1) throw new TransportError(503)
+}
+export async function saveOriginal(db: LibraryDB, episode: Episode) {
+  const url = await mediaURL(db, episode)
+  // A small read detects a missing source before handing off a streaming attachment.
+  const check = await fetch(url, { headers: { Range: 'bytes=0-0', 'X-Download': '1' } })
+  if (!check.ok) throw new TransportError(check.status)
+  await check.body?.cancel()
+  const a = document.createElement('a')
+  a.href = url + '&save=1'
+  a.download = episode.file.name
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+}
+export async function prefetch(db: LibraryDB, episode: Episode, at = 0) {
+  const idx = Math.max(0, Math.floor((episode.file.size * at) / Math.max(1, episode.duration) / CHUNK))
+  await requestChunk(await mediaURL(db, episode), episode.file.size, idx, AbortSignal.timeout(30000))
+}
