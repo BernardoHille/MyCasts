@@ -1,4 +1,6 @@
 'use client'
+import { ImportPage } from '@/ui/import'
+import { Drive } from '@/ui/drive'
 import { Shell } from '@/ui/layout'
 import { CollectionPage, Explore, Home } from '@/ui/home'
 import {
@@ -21,6 +23,10 @@ import { Dialogs } from '@/ui/dialogs'
 function Content() {
   const page = useUI((s) => s.page)
   switch (page) {
+    case 'import':
+      return <ImportPage />
+    case 'drive':
+      return <Drive />
     case 'settings':
       return <SettingsPage />
     case 'privacy':

@@ -1,4 +1,7 @@
 'use client'
+import { ImportStatus } from './import'
+import { readDrop } from '@/import/folders'
+import { resetJob } from '@/import/jobs'
 import { useEffect, useState, type ReactNode, type FormEvent } from 'react'
 import {
   House,
@@ -368,7 +371,11 @@ export function Shell({ children, dialogs }: { children: ReactNode; dialogs: Rea
       }
       void bootstrap(
         () => player.init(),
-        () => player.dispose(),
+        () => {
+          player.dispose()
+          resetJob()
+          setUI({ files: undefined, expanded: false, dialog: undefined, queueOpen: false, query: '' })
+        },
       )
     }, 0)
     const keyDown = (e: KeyboardEvent) => {
@@ -436,14 +443,26 @@ export function Shell({ children, dialogs }: { children: ReactNode; dialogs: Rea
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
           setDrop(false)
-          setUI({ files: Array.from(e.dataTransfer.files) })
-          go('import')
+          const target = page === 'podcast' ? id : ''
+          void readDrop(e.dataTransfer)
+            .then((files) => {
+              if (data().account) {
+                setUI({ files })
+                go('import', target)
+              }
+            })
+            .catch(() =>
+              notify(
+                'Não foi possível abrir a pasta. Tente selecionar os arquivos pelo botão Importar.',
+              ),
+            )
         }
       }}
     >
       <Sidebar />
       <main className="scroller" tabIndex={-1}>
         <Status />
+        <ImportStatus />
         <div className={'content ' + page + 'Page'} key={page + id}>
           {children}
         </div>

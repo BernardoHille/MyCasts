@@ -767,7 +767,8 @@ export function EpisodeDetail() {
 export function FileInfo({ ep }: { ep: Episode }) {
   const f = ep.file
   const details = [
-    ['Nome original', f.name],
+    ['Nome original', f.originalName || f.name],
+    ['Nome atual', f.originalName && f.name !== f.originalName ? f.name : ''],
     [
       'Origem',
       {
@@ -837,7 +838,7 @@ function EpisodeDetails({ ep }: { ep: Episode }) {
             {[
               ep.season ? 'Temporada ' + ep.season : '',
               ep.number ? 'Episódio ' + ep.number : '',
-              date(ep.published, true),
+              ep.published ? date(ep.published, true) : ep.year ? String(ep.year) : 'Sem data',
               duration(ep.duration),
             ]
               .filter(Boolean)

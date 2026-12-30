@@ -253,7 +253,7 @@ export function EpisodeRow({
   const metadata = [
     showPodcast ? show.name : '',
     ep.number ? 'Nº ' + ep.number : '',
-    ep.published ? date(ep.published) : '',
+    ep.published ? date(ep.published) : ep.year ? String(ep.year) : '',
   ]
     .filter(Boolean)
     .join(' · ')

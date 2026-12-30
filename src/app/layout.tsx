@@ -5,6 +5,7 @@ import './shell.css'
 import './library.css'
 import './player.css'
 import './settings.css'
+import './import.css'
 export const metadata: Metadata = {
   title: 'MyCasts',
   description: 'Seu acervo pessoal de podcasts',

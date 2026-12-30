@@ -383,7 +383,12 @@ function EditEpisodes({ items, episode }: { items: string[]; episode?: Episode }
             next.title = (value(form, 'prefix') + ' ' + ep.title).slice(0, 600)
           if (episode || art) next.artwork = art
           if (episode || value(form, 'season')) next.season = value(form, 'season') || undefined
-          if (episode || value(form, 'published')) next.published = value(form, 'published') || undefined
+          if (episode || value(form, 'published')) {
+            next.published = value(form, 'published') || undefined
+            next.year = next.published
+              ? Number(next.published.slice(0, 4))
+              : Number(value(form, 'year')) || undefined
+          }
           return { kind: 'episodes' as const, data: next }
         })
         return mutate(updates, true)
@@ -411,6 +416,11 @@ function EditEpisodes({ items, episode }: { items: string[]; episode?: Episode }
         <Field label="Publicação original">
           <input type="date" name="published" defaultValue={episode?.published} />
         </Field>
+        {episode && (
+          <Field label="Ano, se não souber a data">
+            <input name="year" type="number" min={1000} max={9999} defaultValue={episode.year} />
+          </Field>
+        )}
         {episode && (
           <Field label="Número do episódio">
             <input maxLength={30} name="number" placeholder="Ex. 042A" defaultValue={episode.number} />
