@@ -222,6 +222,7 @@ export function syncNow(): Promise<void> {
         db,
         send,
         (rows) => {
+          if (signal.aborted) return
           receive(rows)
           broadcast(rows)
         },
@@ -235,7 +236,7 @@ export function syncNow(): Promise<void> {
       if (signal.aborted) return
       const expired = e instanceof SyncError && [401, 403].includes(e.status)
       update({ sync: expired ? 'expired' : 'failed' })
-      if (expired && !(await access.active.get('active'))?.trusted) lock()
+      if (expired && (e.status === 403 || !(await access.active.get('active'))?.trusted)) lock()
     }
   }
   syncing = Promise.resolve()
@@ -379,16 +380,19 @@ export function lock(announce = true) {
   abort.abort()
   clearTimeout(timer)
   channel?.close()
+  channel = undefined
   manager?.dispose()
   manager = undefined
   navigator.serviceWorker?.controller?.postMessage({ type: 'logout' })
   void access.active.delete('active')
-  update({ ...initial, ready: true })
+  // Replace the store so optional fields (including account) cannot survive a lock.
+  update({ ...initial, ready: true }, true)
 }
 export function dispose() {
   abort.abort()
   clearTimeout(timer)
   channel?.close()
+  channel = undefined
   manager?.dispose()
   manager = undefined
 }

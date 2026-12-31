@@ -46,7 +46,7 @@ export async function measure() {
   return { ...estimate, cache, downloads, local, count, ...assets, persistent }
 }
 export async function forgetBrowser(signOut = false) {
-  player.pause()
+  await player.pauseForExit()
   const account = data().account
   if (!account) return
   await flushLocal()

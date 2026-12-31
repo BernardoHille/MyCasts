@@ -23,6 +23,7 @@ import {
   download,
   syncNow,
   mutate,
+  flushLocal,
   warn,
 } from '@/data/store'
 import {
@@ -115,8 +116,17 @@ export class AudioEngine {
     this.restore()
     if (typeof BroadcastChannel !== 'undefined') {
       this.channel = new BroadcastChannel('mc-player-' + localDB().owner)
-      this.channel.onmessage = (e) => {
-        if (e.data !== this.audioId && this.wants) {
+      const channel = this.channel
+      this.channel.onmessage = async (e) => {
+        if (e.data?.type === 'pause-for-exit' && (this.wants || this.session)) {
+          const request = e.data.request
+          channel.postMessage({ type: 'saving', request })
+          this.pause()
+          await flushLocal()
+          if (!signal.aborted) channel.postMessage({ type: 'saved', request })
+          return
+        }
+        if (typeof e.data === 'string' && e.data !== this.audioId && this.wants) {
           this.passControl('A reprodução passou para outra aba.')
         }
       }
@@ -218,6 +228,15 @@ export class AudioEngine {
     this.timer = setInterval(() => this.checkTimer(), 1000)
     this.unsub = useData.subscribe((s, was) => {
       if (!s.account) return
+      if (s.lib.episodes !== was.lib.episodes || s.lib.podcasts !== was.lib.podcasts) {
+        const current = this.current()
+        if (
+          current &&
+          (current !== was.lib.episodes[current.id] ||
+            s.lib.podcasts[current.podcastId] !== was.lib.podcasts[current.podcastId])
+        )
+          this.metadata(current)
+      }
       if (s.lib.settings !== was.lib.settings || s.lib.podcasts !== was.lib.podcasts) {
         if (settings(s).history !== settings(was).history && this.session) {
           this.newSession(this.session.episodeId, playback().position)
@@ -595,6 +614,36 @@ export class AudioEngine {
     this.session = undefined
     patch({ status: 'paused', playing: false, error: undefined })
     this.mediaPosition()
+  }
+  async pauseForExit() {
+    this.pause()
+    const channel = this.channel
+    if (!channel) return
+    // Another tab can own the audio. Give that tab time to persist its last tick before sync.
+    const request = uuid()
+    await new Promise<void>((resolve) => {
+      const ac = new AbortController()
+      let pending = 0
+      const finish = () => {
+        ac.abort()
+        clearTimeout(timer)
+        resolve()
+      }
+      let timer = setTimeout(finish, 350)
+      channel.addEventListener(
+        'message',
+        (event) => {
+          if (event.data?.request !== request) return
+          if (event.data.type === 'saving') {
+            pending++
+            clearTimeout(timer)
+            timer = setTimeout(finish, 4000)
+          } else if (event.data.type === 'saved' && --pending <= 0) finish()
+        },
+        { signal: ac.signal },
+      )
+      channel.postMessage({ type: 'pause-for-exit', request })
+    })
   }
   pause() {
     if (this.session || this.wants) this.stopSession()
