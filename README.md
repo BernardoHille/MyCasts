@@ -27,7 +27,7 @@ Abra [a demonstração](http://127.0.0.1:3469). Ela traz 12 podcasts fictícios,
 
 2. Consulte [a configuração do Supabase](docs/SUPABASE_SETUP.md). O projeto existente já recebeu as duas migrações e o vínculo com o titular. Não reaplique os arquivos SQL. Defina a URL, a chave publicável e `APP_ORIGIN=http://localhost:3000`. Deixe `NEXT_PUBLIC_DEMO=false`.
 3. O login com e-mail exige uma conta do Supabase vinculada ao titular. Para o Google Drive, siga [o guia de OAuth e Picker](docs/GOOGLE_DRIVE_SETUP.md). A autorização de arquivos é separada do login. Para oferecer login Google, habilite o provedor no Auth e configure o retorno antes de ligar `NEXT_PUBLIC_GOOGLE_LOGIN`.
-4. Compile e inicie a aplicação. Após alterar as variáveis de ambiente, refaça a compilação e reinicie o servidor.
+4. Rode `npm run config:check` para conferir o formato dos campos sem revelar valores. As pendências do Drive não impedem entrar por e-mail. Para conferir também o necessário para conectar o Google, use `npm run config:check -- --drive`. O comando é local e não confirma credenciais nem autorizações. Compile e inicie a aplicação. Após alterar as variáveis de ambiente, refaça a compilação e reinicie o servidor.
 
    ```powershell
    npm run build
@@ -52,12 +52,18 @@ Abra [a demonstração](http://127.0.0.1:3469). Ela traz 12 podcasts fictícios,
 |---|---|
 | `npm run dev` | Servidor privado de desenvolvimento |
 | `npm run dev:demo -- --hostname 127.0.0.1 --port 3468` | Interface com dados fictícios |
+| `npm run config:check` | Apontar pendências de configuração sem expor os valores |
 | `npm run typecheck` e `npm run lint` | Tipos e análise estática |
 | `npm test` | Vitest, componentes e banco PostgreSQL temporário |
 | `npm run db:types` | Gerar tipos a partir das migrações locais |
 | `npm run build` e `npm run build:demo` | Compilar os workers e as versões separadas |
 | `npm run e2e` e `npm run e2e:private` | Testar os builds em navegadores isolados |
+| `npm run e2e:layouts` | Verificar mais 15 tamanhos, incluindo telas estreitas, transição de layout e 4K |
 | `npm run e2e:windows` | Validar Chrome e Edge instalados |
+| `npm run e2e:formats` | Importar oito extensões, tocar e buscar offline, salvar e comparar os bytes originais |
+| `npm run e2e:restart` | Fechar Chrome e Edge, reabrir offline e verificar sincronização e revogação de confiança |
+| `npm run e2e:compat` | Verificar Chromium, Firefox e WebKit em cenários de interface, capacidades e recuperação |
+| `npm run e2e:webkit-audio` | Isolar reprodução no WebKit. Há uma [limitação conhecida no Windows](docs/KNOWN_LIMITATIONS.md) |
 | `npm run e2e:install` | Instalar e remover a demonstração em perfil temporário |
 | `npm run e2e:cache` | Escutar por dez minutos e voltar ao minuto três no Chrome e Edge |
 | `npm run gallery` | Gerar a galeria offline das capturas da matriz |

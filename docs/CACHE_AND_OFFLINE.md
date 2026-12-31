@@ -41,6 +41,8 @@ A fila consulta a cota disponível, solicita cada bloco e protege a transferênc
 
 **Remover download**, **Remover episódios já ouvidos**, **Limpar cache temporário** e **Remover dados locais** têm alcances distintos, com confirmação. Nenhuma delas apaga arquivos do Google Drive. Remover dados locais exige sincronizar alterações privadas em aberto. Sair revoga o acesso local e procura apagar a réplica. Se faltarem envios, os dados ficam isolados para a próxima entrada do mesmo titular. Limpar os dados de site diretamente no navegador pode apagar inclusive o progresso pendente.
 
+Uma preferência de aparelho só aparece como gravada após a transação local. Abas da mesma origem recebem uma notificação para ler as opções atualizadas. A confiança para entrar offline vem da autorização do perfil ativo, inclusive após reabrir o navegador. A reconexão usa eventos e uma leitura local do indicador de rede enquanto estiver offline. Se o navegador perder o evento, o app consulta esse indicador a cada 2,5 segundos em primeiro plano e a cada 30 segundos quando oculto, enquanto o sistema permitir. Essa verificação não envia tráfego de teste.
+
 ## Segurança e limites
 
 Confiar no aparelho permite que qualquer pessoa com acesso ao perfil abra os dados locais sem validação remota. O IndexedDB não é um cofre cifrado pelo aplicativo. Use bloqueio do Windows ou Android e um perfil individual. O consentimento vale para aquela origem, navegador e perfil. Uma instalação feita por um endereço diferente começa sem os downloads do endereço anterior.

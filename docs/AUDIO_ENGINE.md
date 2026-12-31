@@ -35,6 +35,10 @@ A resolução consulta sequência na mesma sessão, início de sessão, revisão
 
 A escuta usa diferença de posição e relógio monotônico. O tempo real fica limitado pelo conteúdo efetivamente consumido na velocidade ativa. O motor reinicia a medição em salto, espera, pausa e mudança de velocidade. O [agregador](../src/core/stats.ts) conserva atividade por faixa horária, distingue conteúdo e tempo real e estima a duração restante conforme o ritmo observado. Desativar o histórico não impede salvar a posição.
 
+## Duração e busca
+
+Para AAC em ADTS com contagem de amostras do arquivo completo, o player calcula a duração pela contagem e pela taxa de amostragem. A estimativa inicial do navegador pode encurtar o episódio quando a taxa de bits é variável. Se o ponto pedido ainda estiver além da duração declarada pelo decodificador, o player reaplica o salto quando o navegador expande o intervalo. Uma revisão diferente do arquivo no Drive invalida os dados técnicos anteriores. A leitura parcial de tags no Drive deixa a duração sujeita ao que o navegador conseguir determinar.
+
 ## Transporte e recuperação
 
 O elemento de áudio pede `/media/<id>` ao service worker da mesma origem. O pedido carrega um identificador local de acesso e um resumo da versão. A autorização do Google não aparece no endereço da mídia. O worker confirma titular ativo, sessão, origem e versão. A resposta usa `Accept-Ranges`, `Content-Type`, `Content-Length` e `Content-Range` quando aplicável. Um intervalo inválido recebe HTTP 416.
@@ -46,6 +50,7 @@ O elemento de áudio pede `/media/<id>` ao service worker da mesma origem. O ped
 | 401 | O adaptador tenta renovar uma vez. Se persistir, entre novamente ou reconecte o Drive |
 | 403 | Verifique autorização, seleção do arquivo e cota |
 | 404 | Revise a origem. A ficha e a escuta continuam na biblioteca |
+| 415 | O decodificador recusou o áudio. Confira o formato, teste outro navegador ou salve uma cópia do original |
 | 409 ou 416 | Atualize a pasta ou confira os links no feed e baixe a versão atual |
 | 424 | A origem RSS pode recusar CORS ou o acesso direto. Use uma cópia autorizada no Drive ou verifique o feed no servidor local |
 | 429 ou 5xx | Aguarde as tentativas com intervalos crescentes. Toque no aviso para tentar de novo |
