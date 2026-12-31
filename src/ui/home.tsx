@@ -3,12 +3,14 @@ import {
   Headphones,
   CloudUpload,
   HardDrive,
+  Rss,
   ArrowUpRight,
   TimerReset,
   Shuffle,
   CalendarClock,
 } from 'lucide-react'
 import { useData, queue } from '@/data/store'
+import { DEMO } from '@/core/model'
 import { publicationYear, byAdded, inProgress, summaries, unplayed } from '@/core/library'
 import { type Library, type Episode } from '@/core/model'
 import { player } from '@/media/engine'
@@ -16,6 +18,44 @@ import { Heading, Shelf, Section, ImportButton, Button, Empty } from './base'
 import { go, useUI } from './nav'
 import { CoverTile, PodcastTile, Rows } from './episodes'
 import { dayKey } from '@/core/format'
+function CollectionArt() {
+  return (
+    <span className="collectionArt" aria-hidden="true">
+      <svg
+        viewBox="0 0 130 100"
+        fill="none"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <g transform="rotate(-13 50 78)">
+          <rect x="18" y="22" width="65" height="65" rx="8" fill="var(--bg)" stroke="currentColor" />
+          <path d="M26 23v63" stroke="currentColor" />
+        </g>
+        <g transform="rotate(13 80 78)">
+          <rect x="48" y="22" width="64" height="65" rx="8" fill="var(--bg)" stroke="currentColor" />
+          <circle cx="82" cy="54" r="21" stroke="currentColor" />
+        </g>
+        <rect
+          x="30"
+          y="13"
+          width="70"
+          height="70"
+          rx="9"
+          fill="#ee294b"
+          stroke="var(--bg)"
+          strokeWidth="3"
+        />
+        <path
+          d="M43 54v-5a22 22 0 0 1 44 0v5M43 52a4 4 0 0 1 4-4h4v15h-4a4 4 0 0 1-4-4Zm44 0a4 4 0 0 0-4-4h-4v15h4a4 4 0 0 0 4-4Z"
+          stroke="white"
+          strokeWidth="3.3"
+        />
+        <path d="M58 50v5m5-11v17m5-14v10m5-7v4" stroke="white" strokeWidth="2.5" />
+      </svg>
+    </span>
+  )
+}
 export const collections = {
   ongoing: 'Continuar ouvindo',
   recent: 'Adicionados recentemente',
@@ -135,18 +175,30 @@ export function Home() {
       <>
         <Heading />
         <Empty
-          icon={<Headphones />}
+          icon={<CollectionArt />}
           title="Sua coleção começa aqui"
-          sub="Escolha arquivos do Drive ou importe episódios do computador. O MyCasts preserva o áudio original."
+          sub={
+            DEMO
+              ? 'Adicione arquivos deste aparelho para experimentar o reprodutor.'
+              : 'Escolha uma pasta do Drive, envie arquivos ou adicione um feed. Os áudios originais ficam preservados.'
+          }
         >
           <Button className="primary" onClick={() => go('import')}>
             <CloudUpload size={18} />
             Importar episódios
           </Button>
-          <Button onClick={() => go('drive')}>
-            <HardDrive size={17} />
-            Google Drive
-          </Button>
+          {!DEMO && (
+            <>
+              <Button onClick={() => go('drive')}>
+                <HardDrive size={17} />
+                Google Drive
+              </Button>
+              <Button className="clear" onClick={() => go('rss')}>
+                <Rss size={17} />
+                Adicionar feed RSS
+              </Button>
+            </>
+          )}
         </Empty>
       </>
     )

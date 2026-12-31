@@ -1,4 +1,5 @@
 'use client'
+import { PullRefresh } from './refresh'
 import { ImportStatus } from './import'
 import { readDrop } from '@/import/folders'
 import { resetJob } from '@/import/jobs'
@@ -26,6 +27,8 @@ import {
   AudioLines,
   KeyRound,
   Mail,
+  Eye,
+  EyeOff,
   CloudUpload,
   Bookmark,
   CalendarClock,
@@ -300,6 +303,7 @@ function Status() {
 }
 function Login() {
   const error = useData((s) => s.error)
+  const [reveal, setReveal] = useState(false)
   const [message, show] = useState(''),
     [loading, set] = useState(false)
   async function login(e?: FormEvent<HTMLFormElement>) {
@@ -333,13 +337,23 @@ function Login() {
             <div className="or">ou use seu e-mail</div>
           </>
         )}
-        <form onSubmit={login}>
+        <form onSubmit={login} className="form">
           <Field label="E-mail">
             <input type="email" required autoComplete="email" name="email" />
           </Field>
-          <Field label="Senha">
-            <input required type="password" name="password" autoComplete="current-password" />
-          </Field>
+          <div className="loginPassword">
+            <Field label="Senha">
+              <input
+                required
+                type={reveal ? 'text' : 'password'}
+                name="password"
+                autoComplete="current-password"
+              />
+            </Field>
+            <Icon label={reveal ? 'Ocultar senha' : 'Mostrar senha'} onClick={() => setReveal(!reveal)}>
+              {reveal ? <EyeOff size={19} /> : <Eye size={19} />}
+            </Icon>
+          </div>
           <Button className="primary" type="submit" disabled={loading}>
             {loading ? <LoaderCircle size={18} className="spin" /> : <Mail size={18} />}Entrar
           </Button>
@@ -504,6 +518,10 @@ export function Shell({ children, dialogs }: { children: ReactNode; dialogs: Rea
     >
       <Sidebar />
       <main className="scroller" tabIndex={-1}>
+        {!DEMO &&
+          ['home', 'library', 'podcasts', 'episodes', 'star', 'downloads', 'history'].includes(page) && (
+            <PullRefresh key={page} />
+          )}
         <Status />
         <ImportStatus />
         <div className={'content ' + page + 'Page'} key={page + id}>

@@ -1140,3 +1140,33 @@ hr {
     padding: 11px 16px;
   }
 }
+.periodDate {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+.periodDate input {
+  width: 100%;
+}
+.periodDate > span {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  padding-inline: 12px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  background: var(--surface);
+  font-weight: 450;
+  font-size: 14px;
+}
+.periodDate > span.hasDate {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.periodDate:focus-within > span {
+  display: none;
+}

@@ -1,5 +1,13 @@
 import { useState, useDeferredValue, useEffect, useMemo, useRef } from 'react'
-import { ArrowUpLeft, CalendarClock, History, ListPlus, Search as SearchIcon, X } from 'lucide-react'
+import {
+  ArrowUpLeft,
+  CalendarClock,
+  CalendarDays,
+  History,
+  ListPlus,
+  Search as SearchIcon,
+  X,
+} from 'lucide-react'
 import { count, fold } from '@/core/format'
 import {
   publicationYear,
@@ -205,6 +213,31 @@ export function Search() {
     </>
   )
 }
+function PeriodDate({
+  label,
+  value,
+  onChange,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+}) {
+  return (
+    <span className="periodDate">
+      <input
+        lang="pt-BR"
+        aria-label={label}
+        type="date"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <span aria-hidden="true" className={value ? 'hasDate' : ''}>
+        {value ? value.split('-').reverse().join('/') : 'Sem limite'}
+        <CalendarDays size={16} />
+      </span>
+    </span>
+  )
+}
 export function TimeMachine() {
   const id = useUI((s) => s.id),
     lib = useData((s) => s.lib)
@@ -245,10 +278,10 @@ export function TimeMachine() {
           <div className="timeFilter">
             <div className="tools">
               <Field label="De">
-                <input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+                <PeriodDate label="De" value={start} onChange={setStart} />
               </Field>
               <Field label="Até">
-                <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
+                <PeriodDate label="Até" value={end} onChange={setEnd} />
               </Field>
               <Field label="Podcast">
                 <Select
