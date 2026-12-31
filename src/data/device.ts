@@ -14,9 +14,9 @@ async function cacheStats() {
   for (const name of await caches.keys()) {
     if (!name.startsWith('mycasts-shell-') && !name.startsWith('mycasts-art-')) continue
     const cache = await caches.open(name)
-    for (const req of await cache.keys()) {
-      const response = await cache.match(req)
-      if (!response) continue
+    // Only small, public shell assets and demo art live in these caches.
+    // Reading the responses in a single snapshot avoids per-file round trips.
+    for (const response of await cache.matchAll()) {
       const length = Number(response.headers.get('content-length')) || (await response.blob()).size
       if (name.startsWith('mycasts-art-')) art += length
       else app += length

@@ -16,6 +16,7 @@ export class TransportError extends UserError {
             403: 'O Drive recusou o acesso. Confira as permissões e a cota.',
             404: 'O arquivo não está mais disponível. Os dados do episódio foram preservados.',
             409: 'O original mudou. Sincronize a biblioteca antes de continuar.',
+            415: 'O navegador não conseguiu reproduzir este áudio. Confira o formato ou tente outro navegador.',
             416: 'Trecho indisponível. Verifique a versão do arquivo.',
             424: 'Este servidor RSS não permitiu o acesso direto. Confira o feed ou use uma cópia autorizada no Drive.',
             429: 'Cota de acesso atingida. Tente novamente em alguns minutos.',

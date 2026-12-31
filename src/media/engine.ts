@@ -194,7 +194,7 @@ export class AudioEngine {
     })
     on('ended', () => this.end())
     on('error', () => {
-      if (this.source && audio.error?.code !== 1) this.failure(this.errorStatus || 503)
+      if (this.source && audio.error?.code !== 1) this.mediaFailure()
     })
     navigator.serviceWorker?.addEventListener(
       'message',
@@ -203,13 +203,6 @@ export class AudioEngine {
           this.errorStatus = e.data.status
           if (this.wants) this.failure(e.data.status)
         }
-      },
-      { signal },
-    )
-    window.addEventListener(
-      'online',
-      () => {
-        if (this.wants && playback().error) void this.resume()
       },
       { signal },
     )
@@ -228,6 +221,7 @@ export class AudioEngine {
     this.timer = setInterval(() => this.checkTimer(), 1000)
     this.unsub = useData.subscribe((s, was) => {
       if (!s.account) return
+      if (s.online && !was.online && this.wants && playback().error) void this.resume()
       if (s.lib.episodes !== was.lib.episodes || s.lib.podcasts !== was.lib.podcasts) {
         const current = this.current()
         if (
@@ -492,8 +486,12 @@ export class AudioEngine {
         notify('Toque em reproduzir para iniciar o áudio.')
         return
       }
-      this.failure(this.errorStatus || 503)
+      this.mediaFailure(e instanceof DOMException && e.name === 'NotSupportedError')
     }
+  }
+  private mediaFailure(unsupported = false) {
+    const code = this.audio?.error?.code
+    this.failure(this.errorStatus || (unsupported || code === 3 || code === 4 ? 415 : 503))
   }
   private failure(status: number, message?: string) {
     if (!this.wants || playback().error) return

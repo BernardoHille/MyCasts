@@ -6,7 +6,6 @@ import {
   DEMO,
   emptyLibrary,
   singleton,
-  uuid,
   type Account,
   type Device,
   type Entities,
@@ -16,11 +15,12 @@ import {
   type Queue,
   type Episode,
 } from '@/core/model'
-import { access, database, type LibraryDB, type Download, type LocalRow, type Active } from './db'
+import { access, database, type LibraryDB, type Download, type LocalRow } from './db'
 import { apply, changes, exchange, readLibrary, rowKey, send, SyncError, type Update } from './sync'
 import { newer } from './conflict'
+import { watchConnectivity } from './connectivity'
 import { DownloadManager } from '@/media/downloads'
-import { cacheBudget } from '@/media/cache'
+import { activateProfile, readProfile, saveProfile } from './profile'
 import { clearGrant } from '@/media/cloud'
 import { installWorker } from '@/media/bridge'
 import { errorMessage, UserError } from '@/core/format'
@@ -186,10 +186,12 @@ export function setQueue(q: Queue) {
   return put('queue', q, true)
 }
 export async function devicePrefs(p: Partial<Device>) {
-  const device = { ...data().device, ...p }
+  const db = localDB()
+  const signal = abort.signal
+  const device = await saveProfile(db, p, signal)
+  if (signal.aborted || data().account?.id !== db.owner) return
   update({ device })
-  await localDB().meta.put({ id: 'device', value: device })
-  if ('trusted' in p) await access.active.update('active', { trusted: device.trusted })
+  channel?.postMessage({ type: 'device' })
 }
 export function downloads() {
   if (!manager) throw Error('Downloads indisponíveis')
@@ -261,14 +263,6 @@ export async function identify() {
 export async function bootstrap(onReady: () => void, onLock: () => void) {
   abort = new AbortController()
   const { signal } = abort
-  const offline = () => update({ online: false })
-  const online = () => {
-    update({ online: true })
-    void syncNow()
-    void manager?.pump()
-  }
-  window.addEventListener('offline', offline, { signal })
-  window.addEventListener('online', online, { signal })
   signal.addEventListener('abort', onLock, { once: true })
   const worker = installWorker((reg) => update({ worker: reg }))
     .then((canPlay) => update({ canPlay }))
@@ -295,25 +289,8 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
       return
     }
     const db = database(account.id)
-    const old = active?.account.id === account.id ? active : undefined
-    const savedDevice = await db.read('device')
-    const device = savedDevice ?? {
-      ...defaultDevice,
-      trusted: DEMO,
-      cacheMB: Math.floor(
-        (await cacheBudget(matchMedia('(max-width: 760px)').matches ? 1024 : 5120)) / 1024 ** 2,
-      ),
-    }
-    const current: Active = {
-      id: 'active',
-      account,
-      nonce: old?.nonce ?? uuid(),
-      trusted: device.trusted,
-      lastVerified: offlineMode ? old!.lastVerified : Date.now(),
-    }
+    const device = await activateProfile(db, account, offlineMode, signal)
     if (signal.aborted) return
-    if (!savedDevice) await db.meta.put({ id: 'device', value: device })
-    await access.active.put(current)
     let seeded = false
     if (DEMO && !(await db.read('init'))) {
       const { demoLibrary } = await import('./demo')
@@ -337,6 +314,11 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
           lock(false)
           return
         }
+        if (e.data.type === 'device') {
+          const device = await readProfile(db).catch(() => undefined)
+          if (!signal.aborted && device) update({ device })
+          return
+        }
         if (e.data.type === 'rows') {
           const rows = (await db.rows.bulkGet(e.data.keys)).filter((r): r is LocalRow => !!r)
           if (!signal.aborted) receive(rows)
@@ -348,6 +330,13 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
       (id) => data().lib.episodes[id],
       (downloads, downloadSpeed) => update({ downloads, downloadSpeed }),
     )
+    watchConnectivity(signal, (online) => {
+      update({ online })
+      if (online) {
+        void syncNow()
+        void manager?.pump()
+      }
+    })
     onReady()
     if (!DEMO) {
       const interval = setInterval(() => {

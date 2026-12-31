@@ -150,3 +150,39 @@ test('a sessão mais nova assume o mesmo episódio e pode ouvir os minutos finai
     await library.db.close()
   }
 })
+
+test('retoma a sincronização depois de reabrir offline mesmo sem receber o evento online', async ({
+  page,
+  context,
+}) => {
+  const library = new LocalLibrary()
+  await library.start()
+  try {
+    await library.wire(context)
+    await page.goto('/#storage')
+    const trust = page.getByRole('switch', { name: 'Confiar neste dispositivo' })
+    await trust.click()
+    await expect(trust).toHaveAttribute('aria-checked', 'true')
+    await btn(page, 'Abrir reprodutor').click()
+    await expect(page.locator('.listeningInfo')).toContainText(episode.title)
+    await seek(page, 2557000)
+    await expect.poll(() => library.position()).toBe(2557000)
+    await context.setOffline(true)
+    await expect(page.locator('.status')).toContainText('Sem internet')
+    await page.addInitScript(() => {
+      window.addEventListener('online', (event) => event.stopImmediatePropagation(), { capture: true })
+    })
+    await page.reload()
+    await btn(page, 'Abrir reprodutor').click()
+    await expect(slider(page)).toHaveValue('2557000')
+    await seek(page, 182000)
+    expect(await library.position()).toBe(2557000)
+    await context.setOffline(false)
+    await expect.poll(() => library.position(), { timeout: 9000 }).toBe(182000)
+    await expect(page.locator('.status')).toHaveCount(0)
+    expect(library.errors).toEqual([])
+  } finally {
+    await page.close()
+    await library.db.close()
+  }
+})
