@@ -17,6 +17,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:layouts": "cross-env CHECK_EXTRA_VIEWPORTS=true CAPTURE_MATRIX=false playwright test matrix.spec.ts",
     "e2e:private": "playwright test -c playwright.private.config.ts",
     "e2e:windows": "playwright test -c playwright.windows.config.ts --project=chrome --project=msedge",
     "e2e:formats": "playwright test -c playwright.windows.config.ts --project=formats-chrome --project=formats-msedge",
