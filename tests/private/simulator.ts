@@ -62,6 +62,11 @@ export class LocalLibrary {
   batches = 0
   rejected = 0
   deniedOnce = false
+  mediaStatus = 0
+  changedVersion = false
+  cutAt = 0
+  blocked = false
+  successfulRanges: number[] = []
   errors: string[] = []
   async start(populate = true) {
     await this.db.exec(readFileSync('tests/database/setup.sql', 'utf8'))
@@ -164,12 +169,13 @@ export class LocalLibrary {
         this.rejected++
         return route.fulfill({ headers, status: 401 })
       }
+      if (this.mediaStatus) return route.fulfill({ headers, status: this.mediaStatus })
       if (!url.searchParams.has('alt'))
         return route.fulfill({
           headers,
           json: {
             size: String(total),
-            headRevisionId: episode.file.version,
+            headRevisionId: this.changedVersion ? 'revision_b' : episode.file.version,
             sha256Checksum: sha,
             trashed: false,
           },
@@ -179,6 +185,12 @@ export class LocalLibrary {
         return route.fulfill({ headers, status: 416 })
       this.requests++
       const { start, end } = interval
+      if (this.cutAt && this.requests === this.cutAt) {
+        this.blocked = true
+        await context.setOffline(true)
+      }
+      if (this.blocked) return route.abort('internetdisconnected')
+      this.successfulRanges.push(start)
       return route.fulfill({
         status: 206,
         headers: {
