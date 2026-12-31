@@ -108,3 +108,45 @@ test('dois navegadores, PostgreSQL local e transporte simulado · 42:37 → 58:1
     await library.db.close()
   }
 })
+test('a sessão mais nova assume o mesmo episódio e pode ouvir os minutos finais após reabrir', async ({
+  browser,
+  baseURL,
+}) => {
+  const library = new LocalLibrary()
+  await library.start()
+  const desktop = await browser.newContext({ baseURL })
+  const mobile = await browser.newContext({
+    baseURL,
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  })
+  try {
+    await library.wire(desktop)
+    await library.wire(mobile)
+    const pc = await desktop.newPage(),
+      phone = await mobile.newPage()
+    await open(pc)
+    await btn(pc, 'Reproduzir').click()
+    await expect.poll(() => position(pc)).toBeGreaterThan(200)
+    await open(phone)
+    await seek(phone, 7100000)
+    await expect.poll(() => library.position()).toBe(7100000)
+    await pc.bringToFront()
+    await pc.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(btn(pc, 'Reproduzir')).toBeVisible()
+    await expect(slider(pc)).toHaveValue('7100000')
+    await phone.reload()
+    await btn(phone, 'Abrir reprodutor').click()
+    await expect(slider(phone)).toHaveValue('7100000')
+    await btn(phone, 'Reproduzir').click()
+    await expect.poll(() => position(phone), { timeout: 10000 }).toBeGreaterThan(7100200)
+    await btn(phone, 'Pausar').click()
+    await expect.poll(() => library.position()).toBeGreaterThan(7100200)
+    expect(library.errors).toEqual([])
+  } finally {
+    await desktop.close()
+    await mobile.close()
+    await library.db.close()
+  }
+})

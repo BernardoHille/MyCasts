@@ -4,7 +4,7 @@ import { type DriveFile, toAudio, directory } from '@/drive/files'
 import { scanDrive } from '@/drive/scan'
 import { uploadFile, localSource, sessionUrl, partSize, received, type Resume } from '@/drive/upload'
 import { defaultDevice, fileKey, type Episode } from '@/core/model'
-import { clearGrant, driveRequest, TransportError, provider } from '@/media/cloud'
+import { clearGrant, driveToken, driveRequest, TransportError, provider } from '@/media/cloud'
 const folder = { id: 'raiz', name: 'Acervo' }
 const dir = { ...folder, mimeType: directory }
 const base: DriveFile = {
@@ -209,4 +209,25 @@ describe('clientes OAuth', () => {
       provider('conta').read(ep.file, { start: 0, end: 512 }, controller()),
     ).rejects.toMatchObject({ status: 409 })
   })
+})
+it('ignora uma autorização recebida depois de desconectar o Drive', async () => {
+  let finish!: (response: Response) => void
+  const api = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve
+        }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ account: 'test', token: 'new', expires: Date.now() + 120000 }),
+    )
+  vi.stubGlobal('fetch', api)
+  const pending = driveToken('test')
+  clearGrant()
+  finish(Response.json({ account: 'test', token: 'stale', expires: Date.now() + 120000 }))
+  await expect(pending).rejects.toMatchObject({ status: 401 })
+  expect(await driveToken('test')).toBe('new')
+  expect(api).toHaveBeenCalledTimes(2)
 })

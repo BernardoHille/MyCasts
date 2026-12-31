@@ -25,7 +25,14 @@ import {
   mutate,
   warn,
 } from '@/data/store'
-import { done, selectEpisode, previousQueue, startFrom, sanitizeQueue } from '@/data/conflict'
+import {
+  done,
+  selectEpisode,
+  previousQueue,
+  startFrom,
+  reachedEnd,
+  sanitizeQueue,
+} from '@/data/conflict'
 import { mediaURL, prefetch } from './bridge'
 import { TransportError } from './cloud'
 import { mayPrefetch } from './cache'
@@ -110,10 +117,7 @@ export class AudioEngine {
       this.channel = new BroadcastChannel('mc-player-' + localDB().owner)
       this.channel.onmessage = (e) => {
         if (e.data !== this.audioId && this.wants) {
-          this.handoff = true
-          this.pause()
-          this.handoff = false
-          notify('A reprodução passou para outra aba.')
+          this.passControl('A reprodução passou para outra aba.')
         }
       }
     }
@@ -234,11 +238,34 @@ export class AudioEngine {
         s.lib.progress !== was.lib.progress ||
         s.lib.episodes !== was.lib.episodes
       ) {
+        const local = this.session
+        if (local && this.wants) {
+          const received = s.lib.progress[local.episodeId]
+          if (
+            received &&
+            received !== was.lib.progress[local.episodeId] &&
+            received.session !== local.id &&
+            received.started > local.started
+          ) {
+            this.passControl('A reprodução passou para outra sessão.')
+            return
+          }
+        }
         if (!this.wants && !this.session) this.restore()
         else if (this.current() === undefined && playback().id) this.clear()
       }
     })
     this.mediaControls()
+  }
+  private passControl(message: string) {
+    this.handoff = true
+    try {
+      this.pause()
+    } finally {
+      this.handoff = false
+    }
+    this.restore()
+    notify(message)
   }
   private restore() {
     const state = data()
@@ -254,7 +281,7 @@ export class AudioEngine {
     if (this.source && this.source !== fileKey(ep.file)) this.unload()
     patch({
       id: ep.id,
-      status: p?.completed ? 'completed' : 'paused',
+      status: reachedEnd(p) ? 'completed' : 'paused',
       position: p?.position ?? 0,
       duration: p?.duration || ep.duration,
       speed,

@@ -42,7 +42,21 @@ describe('posição e sessão', () => {
     expect(done(95000, 100000, 95)).toBe(true)
     expect(done(0, 0, 95)).toBe(false)
     expect(startFrom(change(1, 10000).data as Progress, 7)).toBe(3000)
-    expect(startFrom(change(1, 10000, { completed: true }).data as Progress, 5)).toBe(0)
+    expect(startFrom(change(1, 7200000, { completed: true }).data as Progress, 5)).toBe(0)
+  })
+  it('retoma o trecho final depois de marcar o limiar de escuta e respeita uma conclusão explícita', () => {
+    const p = change(1, 7000000, { completed: true }).data as Progress
+    expect(startFrom(p, 0)).toBe(7000000)
+    expect(startFrom({ ...p, action: 'finish' }, 0)).toBe(0)
+    expect(startFrom({ ...p, action: 'manual' }, 0)).toBe(0)
+  })
+  it('não deixa uma aba antiga sobrescrever outra sessão depois de ver a nova revisão', () => {
+    expect(
+      newer(
+        change(90, 12000, { session: 'old', action: 'pause' }, 4),
+        change(21, 500, { session: 'new', started: 19 }, 4),
+      ),
+    ).toBe(false)
   })
   it('não soma pausas, saltos ou grandes saltos ao ouvir em 2×', () => {
     expect(listened(3000, 3000, 10000, 1).elapsed).toBe(0)

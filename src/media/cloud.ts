@@ -27,7 +27,9 @@ export class TransportError extends UserError {
 }
 type Grant = { token: string; expires: number; account: string }
 let grant: Grant | undefined, refreshing: Promise<Grant> | undefined
+let generation = 0
 export function clearGrant() {
+  generation++
   checked.clear()
   grant = undefined
   refreshing = undefined
@@ -35,21 +37,23 @@ export function clearGrant() {
 export async function driveToken(account: string, force = false): Promise<string> {
   if (DEMO) throw new TransportError(403)
   if (!force && grant?.account === account && grant.expires > Date.now() + 60_000) return grant.token
+  const attempt = generation
   refreshing ??= fetch('/api/drive/token', {
     method: 'POST',
     headers: { 'X-MyCasts': '1' },
     cache: 'no-store',
     credentials: 'same-origin',
+    signal: AbortSignal.timeout(15000),
   })
     .then(async (r) => {
       if (!r.ok) throw new TransportError(r.status)
       return (await r.json()) as Grant
     })
     .finally(() => {
-      refreshing = undefined
+      if (attempt === generation) refreshing = undefined
     })
   const value = await refreshing
-  if (!value.token || account !== value.account) throw new TransportError(401)
+  if (attempt !== generation || !value.token || account !== value.account) throw new TransportError(401)
   grant = value
   return value.token
 }

@@ -8,7 +8,7 @@ export function newer(incoming: Change, stored?: Change) {
     const a = incoming.data as Progress,
       b = stored.data as Progress
     if (a.session === b.session) return a.sequence > b.sequence
-    if (incoming.revision < stored.revision && a.started < b.started && !isExplicit(a)) return false
+    if (a.started < b.started && !isExplicit(a)) return false
   }
   return (
     incoming.changed > stored.changed ||
@@ -18,8 +18,17 @@ export function newer(incoming: Change, stored?: Change) {
 export function done(position: number, duration: number, threshold: number) {
   return duration > 0 && position > 0 && position >= (duration * threshold) / 100
 }
+// The configured listening threshold counts a play. It does not mean the last seconds were heard.
+export function reachedEnd(previous?: Progress) {
+  return (
+    !!previous?.completed &&
+    (previous.action === 'finish' ||
+      previous.action === 'manual' ||
+      previous.position >= previous.duration)
+  )
+}
 export function startFrom(previous: Progress | undefined, rewind: number) {
-  return !previous || previous.completed ? 0 : Math.max(0, previous.position - rewind * 1000)
+  return !previous || reachedEnd(previous) ? 0 : Math.max(0, previous.position - rewind * 1000)
 }
 export function enqueue(queue: Queue, ids: string[], front = false): Queue {
   const incoming = new Set(ids.filter((id) => id !== queue.current))

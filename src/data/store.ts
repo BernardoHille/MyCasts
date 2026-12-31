@@ -21,6 +21,7 @@ import { apply, changes, exchange, readLibrary, rowKey, send, SyncError, type Up
 import { newer } from './conflict'
 import { DownloadManager } from '@/media/downloads'
 import { cacheBudget } from '@/media/cache'
+import { clearGrant } from '@/media/cloud'
 import { installWorker } from '@/media/bridge'
 import { errorMessage } from '@/core/format'
 interface Data {
@@ -283,7 +284,8 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
     }
     const db = database(account.id)
     const old = active?.account.id === account.id ? active : undefined
-    const device = (await db.read('device')) ?? {
+    const savedDevice = await db.read('device')
+    const device = savedDevice ?? {
       ...defaultDevice,
       trusted: DEMO,
       cacheMB: Math.floor(
@@ -298,6 +300,7 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
       lastVerified: offlineMode ? old!.lastVerified : Date.now(),
     }
     if (signal.aborted) return
+    if (!savedDevice) await db.meta.put({ id: 'device', value: device })
     await access.active.put(current)
     let seeded = false
     if (DEMO && !(await db.read('init'))) {
@@ -361,6 +364,7 @@ export async function bootstrap(onReady: () => void, onLock: () => void) {
 }
 export function lock(announce = true) {
   if (announce) channel?.postMessage({ type: 'lock' })
+  clearGrant()
   abort.abort()
   clearTimeout(timer)
   channel?.close()
