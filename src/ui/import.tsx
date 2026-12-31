@@ -36,7 +36,18 @@ import {
   scan,
 } from '@/import/jobs'
 import { ArtworkField, FormActions } from './dialogs'
-import { Button, Cover, Empty, Field, Heading, Icon, Overlay, ProgressBar, Section } from './base'
+import {
+  Button,
+  Cover,
+  Empty,
+  Field,
+  PeriodDate,
+  Heading,
+  Icon,
+  Overlay,
+  ProgressBar,
+  Section,
+} from './base'
 import { confirmAction, go, setUI, ui, useUI } from './nav'
 import { Setting } from './preferences'
 const formValue = (f: FormData, key: string) => String(f.get(key) ?? '').trim()
@@ -244,7 +255,7 @@ function RowEditor({ item, onClose }: { item?: Draft; onClose: () => void }) {
             <input name="season" maxLength={50} defaultValue={item?.season} />
           </Field>
           <Field label="Publicação original">
-            <input name="published" type="date" defaultValue={item?.published} />
+            <PeriodDate label="Publicação original" name="published" defaultValue={item?.published} />
           </Field>
           {item && (
             <Field label="Ano, se não souber a data">

@@ -6,7 +6,16 @@ import {
   type ReactNode,
   type ComponentProps,
 } from 'react'
-import { ArrowLeft, ChevronRight, ChevronLeft, Inbox, X, Check, CloudUpload } from 'lucide-react'
+import {
+  ArrowLeft,
+  ChevronRight,
+  ChevronLeft,
+  Inbox,
+  X,
+  Check,
+  CloudUpload,
+  CalendarDays,
+} from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { clamp, type Episode, type Podcast } from '@/core/model'
 import { fold } from '@/core/format'
@@ -409,5 +418,41 @@ export function Field({ label, children }: { label: string; children: ReactNode 
       {label}
       {children}
     </label>
+  )
+}
+export function PeriodDate({
+  label,
+  name,
+  value,
+  defaultValue,
+  onChange,
+}: {
+  label: string
+  name?: string
+  value?: string
+  defaultValue?: string
+  onChange?: (value: string) => void
+}) {
+  const [local, set] = useState(defaultValue ?? '')
+  const date = value ?? local
+  return (
+    <span className="periodDate">
+      <input
+        lang="pt-BR"
+        aria-label={label}
+        type="date"
+        name={name}
+        value={date}
+        onChange={(e) => {
+          const iso = e.target.value
+          if (onChange) onChange(iso)
+          else set(iso)
+        }}
+      />
+      <span aria-hidden="true" className={date ? 'hasDate' : ''}>
+        {date ? date.split('-').reverse().join('/') : name ? 'Sem data' : 'Sem limite'}{' '}
+        <CalendarDays size={16} />
+      </span>
+    </span>
   )
 }

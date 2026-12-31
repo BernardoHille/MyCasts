@@ -45,23 +45,25 @@ import { player, playback, usePlayback } from '@/media/engine'
 import { saveOriginal } from '@/media/bridge'
 import { space } from '@/media/cache'
 import { close, go, modal, useUI, confirmAction, type DialogState } from './nav'
-import { Button, Cover, Field, MenuButton, Overlay, Select } from './base'
+import { Button, Cover, Field, PeriodDate, MenuButton, Overlay, Select } from './base'
 import { ListArt, useOffline } from './episodes'
 import { PlaybackDialogs } from './player'
 
 export function ArtworkField({
   src,
+  inherited,
   name,
   onChange,
 }: {
   src?: string
+  inherited?: string
   name: string
   onChange: (art?: string) => void
 }) {
   const [busy, set] = useState(false)
   return (
     <div className="artField">
-      <Cover name={name} src={src} small />
+      <Cover name={name} src={src || inherited} small />
       <label className="btn">
         <ImagePlus size={17} />
         {busy ? 'Lendo…' : src ? 'Trocar capa' : 'Escolher capa'}
@@ -368,6 +370,7 @@ export function PodcastChoice({
 function EditEpisodes({ items, episode }: { items: string[]; episode?: Episode }) {
   const [art, set] = useState(episode?.artwork),
     [id, select] = useState(episode?.podcastId || '')
+  const inherited = useData((s) => s.lib.podcasts[id]?.artwork)
   const n = items.length
   return (
     <Editor
@@ -399,7 +402,12 @@ function EditEpisodes({ items, episode }: { items: string[]; episode?: Episode }
       {!episode && (
         <p className="note">Só os campos preenchidos serão alterados em todos os itens selecionados.</p>
       )}
-      <ArtworkField name={episode?.title || 'Episódios'} src={art} onChange={set} />
+      <ArtworkField
+        name={episode?.title || 'Episódios'}
+        src={art}
+        inherited={inherited}
+        onChange={set}
+      />
       {episode ? (
         <Field label="Título">
           <input name="title" required defaultValue={episode.title} maxLength={600} />
@@ -416,7 +424,7 @@ function EditEpisodes({ items, episode }: { items: string[]; episode?: Episode }
           allowEmpty={episode ? undefined : 'Manter cada podcast'}
         />
         <Field label="Publicação original">
-          <input type="date" name="published" defaultValue={episode?.published} />
+          <PeriodDate label="Publicação original" name="published" defaultValue={episode?.published} />
         </Field>
         {episode && (
           <Field label="Ano, se não souber a data">

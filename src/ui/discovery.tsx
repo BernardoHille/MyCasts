@@ -1,13 +1,5 @@
 import { useState, useDeferredValue, useEffect, useMemo, useRef } from 'react'
-import {
-  ArrowUpLeft,
-  CalendarClock,
-  CalendarDays,
-  History,
-  ListPlus,
-  Search as SearchIcon,
-  X,
-} from 'lucide-react'
+import { ArrowUpLeft, CalendarClock, History, ListPlus, Search as SearchIcon, X } from 'lucide-react'
 import { count, fold } from '@/core/format'
 import {
   publicationYear,
@@ -20,7 +12,7 @@ import {
 } from '@/core/library'
 import { devicePrefs, settings, useData, warn } from '@/data/store'
 import { go, modal, setUI, useUI } from './nav'
-import { Heading, Icon, Section, Button, Empty, Field, Select } from './base'
+import { Heading, Icon, Section, Button, Empty, Field, PeriodDate, Select } from './base'
 import { Playlists, Rows } from './episodes'
 import { BookmarkList, PlaySet, ShowList } from './library'
 const groups = {
@@ -211,31 +203,6 @@ export function Search() {
         </>
       )}
     </>
-  )
-}
-function PeriodDate({
-  label,
-  value,
-  onChange,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-}) {
-  return (
-    <span className="periodDate">
-      <input
-        lang="pt-BR"
-        aria-label={label}
-        type="date"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      />
-      <span aria-hidden="true" className={value ? 'hasDate' : ''}>
-        {value ? value.split('-').reverse().join('/') : 'Sem limite'}
-        <CalendarDays size={16} />
-      </span>
-    </span>
   )
 }
 export function TimeMachine() {
