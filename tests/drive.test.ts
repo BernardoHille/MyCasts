@@ -1,7 +1,7 @@
 import { it, expect, describe, vi, afterEach } from 'vitest'
 import { DriveClient } from '@/drive/api'
 import { type DriveFile, toAudio, directory } from '@/drive/files'
-import { scanDrive } from '@/drive/scan'
+import { compareSource, scanDrive } from '@/drive/scan'
 import { uploadFile, localSource, sessionUrl, partSize, received, type Resume } from '@/drive/upload'
 import { defaultDevice, fileKey, type Episode } from '@/core/model'
 import { clearGrant, driveToken, driveRequest, TransportError, provider } from '@/media/cloud'
@@ -34,6 +34,19 @@ afterEach(() => {
   clearGrant()
 })
 describe('varredura autorizada do Drive', () => {
+  it('conserva os detalhes do áudio ao renomear mas os invalida ao trocar o conteúdo', () => {
+    const item = {
+      ...ep,
+      file: { ...ep.file, codec: 'AAC', adtsSamples: 578560, sampleRate: 24000, bitrate: 71869 },
+    }
+    const rename = compareSource(item, { ...base, name: 'serra.aac' })
+    expect(rename?.file.adtsSamples).toBe(578560)
+    const replacement = compareSource(item, { ...base, headRevisionId: 'v2' })
+    expect(replacement?.replaced).toBe(true)
+    for (const key of ['adtsSamples', 'sampleRate', 'bitrate', 'codec'])
+      expect(replacement?.file).not.toHaveProperty(key)
+    expect(item.file.adtsSamples).toBe(578560)
+  })
   it('entra nas subpastas, ignora outros tipos e detecta renomeação e movimento sem baixar mídia', async () => {
     const get = vi.fn(async () => dir)
     const api = {

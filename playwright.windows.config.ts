@@ -18,6 +18,11 @@ export default defineConfig({
       testMatch: /e2e[\\/](listener|device|system|collection)\.spec\.ts$/,
       use: { channel },
     })),
+    ...['chrome', 'msedge'].map((channel) => ({
+      name: 'formats-' + channel,
+      testMatch: /system[\\/]formats\.spec\.ts$/,
+      use: { channel },
+    })),
     { name: 'install', testMatch: /system[\\/]desktop-install\.spec\.ts$/ },
   ],
   webServer: {

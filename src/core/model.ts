@@ -30,6 +30,7 @@ export type AudioFile = {
   codec?: string
   bitrate?: number
   sampleRate?: number
+  adtsSamples?: number
   source?: string
   artist?: string
   album?: string

@@ -26,6 +26,8 @@ public/licencas.txt
 *.mp3
 *.wav
 *.ogg
+*.oga
+*.opus
 *.flac
 *.aac
 *.m4a

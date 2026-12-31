@@ -55,6 +55,9 @@ export async function readTags(blob: Blob, partial = false): Promise<Tags> {
     tags.duration = !partial && format.duration ? round(format.duration * 1000) : undefined
     tags.bitrate = round(format.bitrate)
     tags.sampleRate = round(format.sampleRate)
+    // A short initial bitrate estimate can be far off for raw variable-bitrate AAC.
+    if (!partial && format.container?.startsWith('ADTS') && tags.sampleRate)
+      tags.adtsSamples = round(format.numberOfSamples)
     tags.codec = tagText(format.codec || format.container, 400)
     if (picture) tags.cover = new Blob([Uint8Array.from(picture.data)], { type: picture.format })
     if (!tags.codec && !partial) tags.warning = 'Formato de áudio não reconhecido.'

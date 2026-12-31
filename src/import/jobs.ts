@@ -123,6 +123,7 @@ async function fromTags(
       bitrate: tags.bitrate,
       codec: tags.codec?.slice(0, 400),
       sampleRate: tags.sampleRate,
+      adtsSamples: tags.adtsSamples,
       checksum: file.checksum ?? tags.checksum,
     },
   }

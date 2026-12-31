@@ -40,6 +40,7 @@ export interface Tags {
   duration?: number
   bitrate?: number
   sampleRate?: number
+  adtsSamples?: number
   codec?: string
   cover?: Blob
   checksum?: string

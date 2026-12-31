@@ -35,6 +35,12 @@ export function compareSource(ep: Episode, meta?: DriveFile, root?: string): Sca
   const file = meta && !meta.trashed ? toAudio(meta, old, root) : { ...old, missing: true }
   if (!file.version || !file.size) return
   const replaced = fileKey(old) !== fileKey(file)
+  if (replaced) {
+    delete file.adtsSamples
+    delete file.sampleRate
+    delete file.bitrate
+    delete file.codec
+  }
   const moved = (old.parent || '') !== (file.parent || '')
   const renamed = old.name !== file.name
   const missing = !!file.missing && !old.missing

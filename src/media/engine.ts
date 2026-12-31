@@ -3,6 +3,7 @@ import {
   clamp,
   fileKey,
   uuid,
+  type AudioFile,
   type Episode,
   type Queue,
   type Listening,
@@ -77,6 +78,11 @@ export const playback = usePlayback.getState
 const patch = usePlayback.setState
 export const failureState = (status: number, online: boolean): Status =>
   status === 401 ? 'expired' : status === 404 ? 'unavailable' : !online ? 'offline' : 'error'
+export function mediaDuration(file: AudioFile | undefined, seconds: number) {
+  const samples = file?.adtsSamples
+  if (samples && file.sampleRate) return Math.round((samples / file.sampleRate) * 1000)
+  return Number.isFinite(seconds) && seconds > 0 ? Math.round(seconds * 1000) : 0
+}
 export function listened(lastPosition: number, nextPosition: number, elapsed: number, rate: number) {
   const delta = nextPosition - lastPosition
   if (delta <= 0 || elapsed <= 0 || delta > elapsed * rate + 800) return { consumed: 0, elapsed: 0 }
@@ -133,19 +139,27 @@ export class AudioEngine {
     }
     const on = (name: string, fn: () => void) => audio.addEventListener(name, fn, { signal })
     on('loadedmetadata', () => {
-      if (!isFinite(audio.duration)) return
-      const duration = Math.round(audio.duration * 1000)
-      patch({ duration })
+      if (!this.source) return
       const ep = this.current()
+      const duration = mediaDuration(ep?.file, audio.duration)
+      if (duration) patch({ duration })
       if (ep && duration > 0 && Math.abs(duration - ep.duration) > 1000)
         void put('episodes', { ...ep, duration }).catch(warn)
       if (this.pendingSeek !== undefined) {
-        const next = clamp(this.pendingSeek, 0, Math.max(0, duration - 1))
-        this.pendingSeek = undefined
-        audio.currentTime = next / 1000
+        const next = duration ? clamp(this.pendingSeek, 0, duration - 1) : this.pendingSeek
+        this.positionAudio(next)
       }
       audio.playbackRate = playback().speed
       this.resetClock()
+    })
+    on('durationchange', () => {
+      if (!this.source || !audio.readyState || !Number.isFinite(audio.duration)) return
+      // A decoder can raise the end of the seekable timeline as it reads ADTS frames.
+      const file = this.current()?.file
+      if (file?.mime !== 'audio/aac') return
+      const end = Math.round(audio.duration * 1000)
+      if (!file.adtsSamples && end > playback().duration + 250) patch({ duration: end })
+      if (this.pendingSeek !== undefined && this.pendingSeek <= end) this.positionAudio(this.pendingSeek)
     })
     on('playing', () => {
       this.wants = true
@@ -172,6 +186,7 @@ export class AudioEngine {
       patch({ status: 'seeking' })
     })
     on('seeked', () => {
+      if (this.pendingSeek !== undefined) return
       this.resetClock()
       patch({
         status: audio.paused ? 'paused' : 'playing',
@@ -464,7 +479,7 @@ export class AudioEngine {
         void localDB().meta.put({ id: 'playing', value: newSource })
       } else {
         this.pendingSeek = undefined
-        if (Math.abs(audio.currentTime * 1000 - at) > 125) audio.currentTime = at / 1000
+        if (Math.abs(audio.currentTime * 1000 - at) > 125) this.positionAudio(at)
       }
       audio.playbackRate = speed
       this.resetClock()
@@ -647,6 +662,18 @@ export class AudioEngine {
     if (this.session || this.wants) this.stopSession()
     this.audio?.pause()
   }
+  private positionAudio(at: number) {
+    const audio = this.audio
+    if (!audio || !this.source || !audio.readyState) {
+      this.pendingSeek = at
+      return
+    }
+    const file = this.current()?.file
+    const clamped =
+      file?.mime === 'audio/aac' && file.adtsSamples && at > Math.round(audio.duration * 1000)
+    this.pendingSeek = clamped ? at : undefined
+    audio.currentTime = at / 1000
+  }
   seek(ms: number, restart = false) {
     const p = playback()
     if (!p.id) return
@@ -655,8 +682,7 @@ export class AudioEngine {
     if (!this.session) this.newSession(p.id, at)
     this.lastWall = 0
     patch({ position: at, status: wasPlaying ? 'seeking' : 'paused' })
-    if (this.audio && this.source && this.audio.readyState > 0) this.audio.currentTime = at / 1000
-    else this.pendingSeek = at
+    this.positionAudio(at)
     this.save(restart ? 'restart' : 'seek')
     if (!wasPlaying) this.session = undefined
     this.mediaPosition()
@@ -676,7 +702,15 @@ export class AudioEngine {
   }
   private end() {
     this.tick()
-    patch({ status: 'completed', playing: false, position: playback().duration })
+    this.pendingSeek = undefined
+    const ep = this.current()
+    const duration =
+      ep?.file.mime === 'audio/aac'
+        ? mediaDuration(ep.file, this.audio?.currentTime || 0) || playback().duration
+        : playback().duration
+    if (ep && duration && Math.abs(duration - ep.duration) > 1000)
+      void put('episodes', { ...ep, duration }).catch(warn)
+    patch({ status: 'completed', playing: false, duration, position: duration })
     this.save('finish')
     this.session = undefined
     this.wants = false

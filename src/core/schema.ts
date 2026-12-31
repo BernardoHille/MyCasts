@@ -1,5 +1,9 @@
 import { z } from 'zod'
 import { singleton, type Kind, type Entities, type Change } from './model'
+
+// Browser validators must never probe dynamic code execution under the production CSP.
+if (typeof window !== 'undefined') z.config({ jitless: true })
+
 const id = z.uuid()
 const time = z.int().nonnegative().max(8640000000000000)
 const text = (limit = 50000) =>
@@ -44,6 +48,7 @@ const file = z
     codec: text(400).optional(),
     bitrate: time.optional(),
     sampleRate: time.optional(),
+    adtsSamples: z.int().positive().max(8640000000000).optional(),
     source: text(512).optional(),
     artist: text(2000).optional(),
     album: text(2000).optional(),

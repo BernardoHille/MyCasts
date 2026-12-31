@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { LibraryDB, type Download } from '@/data/db'
-import { CHUNK, readRange, blockSize, matchesRange } from '@/media/range'
+import { CHUNK, readRange, blockSize, matchesRange, attachmentHeader } from '@/media/range'
 import {
   cachedBlock,
   evict,
@@ -16,6 +16,7 @@ import { completeDownload } from '@/media/downloads'
 import { fileKey, type AudioFile } from '@/core/model'
 import { readRemote, TransportError } from '@/media/cloud'
 import { createHash } from 'node:crypto'
+import { mediaDuration } from '@/media/engine'
 import { TransferSlots } from '@/media/slots'
 import { singleFlight } from '@/worker/media'
 const file: AudioFile = {
@@ -40,7 +41,21 @@ afterEach(async () => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
+it('prefere a contagem completa do AAC à duração estimada e ignora metadados parciais', () => {
+  const raw = { ...file, mime: 'audio/aac', name: 'teste.aac', sampleRate: 24000 }
+  expect(mediaDuration({ ...raw, adtsSamples: 578560 }, 19.830916)).toBe(24107)
+  expect(mediaDuration(raw, 19.830916)).toBe(19831)
+  expect(mediaDuration(raw, Number.POSITIVE_INFINITY)).toBe(0)
+  expect(mediaDuration(file, 441.52)).toBe(441520)
+})
 describe('pedido por intervalo', () => {
+  it('preserva o nome acentuado e oferece uma alternativa ASCII com a extensão', () => {
+    const value = attachmentHeader("História d'água (2).mp3")
+    expect(value).toContain('filename="Historia d_agua (2).mp3"')
+    expect(value).toContain("filename*=UTF-8''Hist%C3%B3ria%20d%27%C3%A1gua%20%282%29.mp3")
+    expect(attachmentHeader('arquivo\r\nnovo".flac')).not.toMatch(/[\r\n]/)
+    expect(attachmentHeader('pasta/nome.ogg')).toContain('filename="pasta-nome.ogg"')
+  })
   it('respeita limites, sufixo e intervalos abertos', () => {
     expect(readRange(null, 20)).toEqual({ start: 0, end: 19 })
     expect(readRange('bytes=0-', 20)).toEqual({ start: 0, end: 19 })
