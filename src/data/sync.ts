@@ -29,8 +29,16 @@ export function changes(lib: Library, stamp: number) {
 }
 export async function readLibrary(db: LibraryDB) {
   const lib = emptyLibrary()
-  await db.rows.each((r) => {
-    if (r.data) lib[r.kind][r.id] = r.data as never
+  // Read metadata in bounded getAll pages under one snapshot. Media is kept in other stores.
+  await db.transaction('r', db.rows, async () => {
+    let after = ''
+    const limit = 1024
+    for (;;) {
+      const rows = await db.rows.where(':id').above(after).limit(limit).toArray()
+      for (const r of rows) if (r.data) lib[r.kind][r.id] = r.data as never
+      if (rows.length < limit) break
+      after = rows[rows.length - 1].key
+    }
   })
   return lib
 }

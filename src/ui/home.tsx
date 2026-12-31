@@ -30,10 +30,16 @@ export const collections = {
   played: 'Ouvidos recentemente',
 }
 export type Collection = keyof typeof collections
-export function collect(lib: Library, ids: string[], key: Collection, now = Date.now()) {
-  const all = Object.values(lib.episodes).filter(
-    (e) => lib.podcasts[e.podcastId] && !lib.podcasts[e.podcastId].archived,
+function useCatalog({ episodes, podcasts }: Library) {
+  return useMemo(
+    () =>
+      Object.values(episodes)
+        .filter((e) => podcasts[e.podcastId] && !podcasts[e.podcastId].archived)
+        .sort(byAdded),
+    [episodes, podcasts],
   )
+}
+function collect(lib: Library, ids: string[], key: Collection, all: Episode[], now = Date.now()) {
   const pg = lib.progress
   const ordered = (a: Episode, b: Episode) => (pg[b.id]?.at || 0) - (pg[a.id]?.at || 0)
   const last = (x: Episode) => pg[x.id]?.at || x.added
@@ -42,11 +48,11 @@ export function collect(lib: Library, ids: string[], key: Collection, now = Date
     case 'ongoing':
       return all.filter((ep) => inProgress(pg[ep.id])).sort(ordered)
     case 'recent':
-      return all.sort(byAdded)
+      return all
     case 'next':
       return ids.map((id) => lib.episodes[id]).filter(Boolean)
     case 'new':
-      return all.filter((ep) => unplayed(pg[ep.id])).sort(byAdded)
+      return all.filter((ep) => unplayed(pg[ep.id]))
     case 'favorites':
       return all.filter((e) => e.favorite).sort(ordered)
     case 'played':
@@ -60,9 +66,9 @@ export function collect(lib: Library, ids: string[], key: Collection, now = Date
         .filter((e) => e.favorite && e.published)
         .sort((a, b) => a.published!.localeCompare(b.published!))
     case 'short':
-      return all.filter((e) => e.duration > 0 && e.duration < 20 * 60000).sort(byAdded)
+      return all.filter((e) => e.duration > 0 && e.duration < 20 * 60000)
     case 'long':
-      return all.filter((e) => e.duration >= 60 * 60000).sort(byAdded)
+      return all.filter((e) => e.duration >= 60 * 60000)
     case 'today':
       return all.filter(
         (e) => e.published && e.published < today && e.published.slice(5) === today.slice(5),
@@ -117,7 +123,9 @@ export function Home() {
         .sort((a, b) => b.last - a.last || b.added - a.added),
     [lib],
   )
-  const get = (key: Collection) => collect(lib, q.items, key)
+  const catalog = useCatalog(lib)
+  const favoritePodcasts = shows.filter((x) => x.show.favorite)
+  const get = (key: Collection) => collect(lib, q.items, key, catalog)
   const next = get('next'),
     fav = get('favorites'),
     ongoing = get('ongoing'),
@@ -161,8 +169,15 @@ export function Home() {
       )}
       {fresh.length > 0 && (
         <Section title={collections.new} onOpen={() => go('collection', 'new')}>
-          <Rows episodes={fresh.slice(6, 10).length ? fresh.slice(6, 10) : fresh.slice(0, 4)} />
+          <Rows episodes={fresh.length >= 10 ? fresh.slice(6, 10) : fresh.slice(0, 4)} />
         </Section>
+      )}
+      {favoritePodcasts.length > 0 && (
+        <Shelf title="Podcasts favoritos" onOpen={() => go('podcasts', 'star')} compact>
+          {favoritePodcasts.slice(0, 24).map((p) => (
+            <PodcastTile key={p.show.id} item={p} info={false} />
+          ))}
+        </Shelf>
       )}
       <EpisodeShelf items={distinctFirst(fav)} kind="favorites" compact />
       <EpisodeShelf items={distinctFirst(get('forgotten'))} kind="forgotten" compact />
@@ -173,7 +188,8 @@ export function CollectionPage() {
   const key = useUI((s) => s.id) as Collection,
     lib = useData((s) => s.lib),
     q = useData(queue)
-  const episodes = collect(lib, q.items, key)
+  const catalog = useCatalog(lib)
+  const episodes = collect(lib, q.items, key, catalog)
   return (
     <>
       <Heading previous="home" title={collections[key] || 'Coleção'}>
@@ -190,8 +206,9 @@ export function CollectionPage() {
 export function Explore() {
   const lib = useData((s) => s.lib),
     q = useData(queue)
-  const list = (key: Collection) => collect(lib, q.items, key)
-  const years = [...new Set(Object.values(lib.episodes).map(publicationYear).filter(Boolean))].sort()
+  const catalog = useCatalog(lib)
+  const list = (key: Collection) => collect(lib, q.items, key, catalog)
+  const years = [...new Set(catalog.map(publicationYear).filter(Boolean))].sort()
   const all = list('recent')
   return (
     <>
