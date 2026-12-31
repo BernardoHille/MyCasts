@@ -1,5 +1,4 @@
-import { sha256 } from '@noble/hashes/sha2.js'
-import { bytesToHex } from '@noble/hashes/utils.js'
+import { digest, sourceId } from './identity'
 import { formats, audioMime } from './metadata'
 import { safeName } from './format'
 import type { Episode, Feed } from './model'
@@ -27,18 +26,7 @@ export type FeedPreview = {
 }
 export type Probe = { size: number; mime: string; version: string }
 export const feedIdentity = (e: FeedEpisode) => e.guid || e.enclosure
-const digest = (s: string) => bytesToHex(sha256(new TextEncoder().encode(s)))
-// Stable IDs prevent two devices from inserting the same feed or GUID in parallel.
-export function feedKey(namespace: string, key: string) {
-  const h = digest(JSON.stringify([namespace, key]))
-  return [
-    h.slice(0, 8),
-    h.slice(8, 12),
-    '8' + h.slice(13, 16),
-    '8' + h.slice(17, 20),
-    h.slice(20, 32),
-  ].join('-')
-}
+export const feedKey = sourceId
 export function unseen(
   entries: FeedEpisode[],
   known: {

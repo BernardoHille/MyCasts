@@ -2,8 +2,18 @@ import { readFile } from 'node:fs/promises'
 import { expect, describe, it } from 'vitest'
 import { infer, inferName, isoDate, duplicateIndex } from '@/core/metadata'
 import { demoLibrary } from '@/data/demo'
-import { readTags } from '@/import/tags'
+import { readTags, tagText } from '@/import/tags'
+import { sourceId } from '@/core/identity'
 describe('importação brasileira', () => {
+  it('mantém o mesmo UUID por origem e preserva caracteres válidos nos limites de campos', () => {
+    expect(sourceId('drive', 'um')).toEqual(sourceId('drive', 'um'))
+    expect(sourceId('drive', 'um')).not.toEqual(sourceId('drive', 'dois'))
+    expect(sourceId('drive', 'um')).not.toEqual(sourceId('feed', 'um'))
+    expect(tagText('  Terra\u0000 e mar ')).toBe('Terra e mar')
+    expect(tagText('A𝄞', 2)).toBe('A')
+    expect(tagText('A𝄞', 3)).toBe('A𝄞')
+    expect(tagText('\u0000')).toBeUndefined()
+  })
   it.each([
     ['Podcast 001 - Título do episódio.mp3', 'Podcast', '001', 'Título do episódio'],
     ['Podcast_123_Titulo.mp3', 'Podcast', '123', 'Titulo'],

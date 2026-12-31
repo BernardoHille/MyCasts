@@ -3,7 +3,8 @@ import { type Tags, type Inference, infer, duplicateIndex, audioMime } from '@/c
 import { DEMO, type Podcast, type Episode, type Device, type AudioFile, uuid } from '@/core/model'
 import { count, fold, UserError, errorMessage } from '@/core/format'
 import { resizeArtwork } from '@/core/artwork'
-import { data, devicePrefs, localDB, mutate, notify } from '@/data/store'
+import { data, devicePrefs, localDB, mutate, notify, syncNow } from '@/data/store'
+import { sourceId } from '@/core/identity'
 import type { Update } from '@/data/sync'
 import { provider, readRemote } from '@/media/cloud'
 import { DriveClient } from '@/drive/api'
@@ -400,6 +401,9 @@ export async function commitImport() {
   await run(
     'saving',
     async (signal) => {
+      // Resolve changes from other devices before the final duplicate check.
+      if (!DEMO) await syncNow()
+      signal.throwIfAborted()
       const { account, lib, device } = data()
       if (!account) throw new UserError('Entre novamente.')
       const client = DEMO ? undefined : apiForAccount()
@@ -484,7 +488,7 @@ export async function commitImport() {
           pending.push({ kind: 'podcasts', data: show })
         }
         const ep: Episode = {
-          id: row.id,
+          id: file.provider === 'drive' ? sourceId('drive', file.key) : row.id,
           podcastId: show.id,
           file,
           title: row.title.trim(),
@@ -506,6 +510,7 @@ export async function commitImport() {
         }
       }
       await flush()
+      void syncNow()
       const checkpoint = job().lastScan?.checkpoint
       if (checkpoint && root?.id === device.folder?.id) await devicePrefs(checkpoint)
       const details =

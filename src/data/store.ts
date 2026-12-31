@@ -23,7 +23,8 @@ import { DownloadManager } from '@/media/downloads'
 import { cacheBudget } from '@/media/cache'
 import { clearGrant } from '@/media/cloud'
 import { installWorker } from '@/media/bridge'
-import { errorMessage } from '@/core/format'
+import { errorMessage, UserError } from '@/core/format'
+import { validEntity } from '@/core/schema'
 interface Data {
   lib: Library
   device: Device
@@ -99,6 +100,16 @@ const pendingCount = async (db: LibraryDB) =>
   })
 export function mutate(items: Update[], urgent = false) {
   if (!items.length) return Promise.resolve()
+  for (const item of items) {
+    if (item.data && !validEntity(item.kind, item.data, item.data.id, DEMO))
+      return Promise.reject(
+        new UserError(
+          item.kind === 'queue' || item.kind === 'playlists'
+            ? 'Seleção inválida. Use até 50 mil episódios diferentes por lista.'
+            : 'Há dados incompatíveis. Confira os campos antes de salvar.',
+        ),
+      )
+  }
   const db = localDB()
   const rows = items.map((item) => {
     stamp = Math.max(stamp + 1, Date.now())

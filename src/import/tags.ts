@@ -10,7 +10,19 @@ export async function checksum(blob: Blob) {
   return 'sha256:' + bytesToHex(hash.digest())
 }
 const round = (value?: number) =>
-  value && Number.isFinite(value) && value > 0 ? Math.round(value) : undefined
+  value && Number.isFinite(value) && value > 0 && value <= 8640000000000000
+    ? Math.round(value)
+    : undefined
+// Keep the file intact. Only the searchable copy of its tags is normalized.
+export function tagText(value?: string, limit = 2000) {
+  return (
+    value
+      ?.replaceAll('\u0000', '')
+      .trim()
+      .slice(0, limit)
+      .replace(/[\uD800-\uDFFF]/gu, '') || undefined
+  )
+}
 const str = (n?: number) => (n !== undefined && n >= 0 ? String(n) : undefined)
 export async function readTags(blob: Blob, partial = false): Promise<Tags> {
   const tags: Tags = {}
@@ -27,21 +39,23 @@ export async function readTags(blob: Blob, partial = false): Promise<Tags> {
         p.data.length < 15 * 1024 ** 2 &&
         /^image\/(?:jpeg|png|webp)$/i.test(p.format),
     )
-    tags.title = c.title
-    tags.artist = c.albumArtist || c.getArtist() || c.artist
-    tags.album = c.album
-    tags.show = c.tvShow || c.album
+    tags.title = tagText(c.title, 600)
+    tags.artist = tagText(c.albumArtist || c.getArtist() || c.artist)
+    tags.album = tagText(c.album)
+    tags.show = tagText(c.tvShow || c.album, 300)
     tags.date = c.originalDate || c.releaseDate || c.date || c.recordingDate
     tags.year = c.originalYear || c.year
     tags.number = str(c.tvEpisode ?? c.trackNumber)
     tags.season = str(c.tvSeason ?? c.discNumber)
-    tags.genre = c.categories?.[0] || c.genres?.[0]
-    tags.description =
-      c.longDescription || c.description?.join('\n') || c.comments?.find((v) => v.text)?.text
+    tags.genre = tagText(c.categories?.[0] || c.genres?.[0])
+    tags.description = tagText(
+      c.longDescription || c.description?.join('\n') || c.comments?.find((v) => v.text)?.text,
+      50000,
+    )
     tags.duration = !partial && format.duration ? round(format.duration * 1000) : undefined
     tags.bitrate = round(format.bitrate)
     tags.sampleRate = round(format.sampleRate)
-    tags.codec = format.codec || format.container
+    tags.codec = tagText(format.codec || format.container, 400)
     if (picture) tags.cover = new Blob([Uint8Array.from(picture.data)], { type: picture.format })
     if (!tags.codec && !partial) tags.warning = 'Formato de áudio não reconhecido.'
   } catch {
