@@ -135,7 +135,7 @@ for (const [width, height] of viewports)
   for (const scheme of ['light', 'dark'] as const) {
     test(
       width + '×' + height + ' ' + scheme + ' · navegação, capas e controles',
-      async ({ browser, baseURL }) => {
+      async ({ browser, baseURL, browserName }) => {
         test.setTimeout(110000)
         const page = await browser.newPage({
           baseURL,
@@ -144,7 +144,7 @@ for (const [width, height] of viewports)
           viewport: { width, height },
           colorScheme: scheme,
           hasTouch: width <= 950,
-          isMobile: width < 760 || height <= 420,
+          isMobile: browserName === 'firefox' ? undefined : width < 760 || height <= 420,
           reducedMotion: 'reduce',
         })
         const errors: string[] = []
@@ -171,6 +171,7 @@ for (const [width, height] of viewports)
           const problems = await layout(page, route === 'player')
           errors.push(...problems.map((x) => name + ' ' + x))
           if (
+            browserName === 'chromium' &&
             process.env.CAPTURE_MATRIX === 'true' &&
             ([1440, 390].includes(width) || ['home', 'player'].includes(name))
           ) {

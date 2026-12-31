@@ -33,3 +33,33 @@ test('controles de rede, armazenamento e aparência preservam os downloads', asy
   await button('Todos').click()
   await expect(main.locator('.episodeRow')).toHaveCount(2)
 })
+
+test('a primeira instalação exibe as quatro capas das playlists e dispensa aviso de atualização', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+  await expect(page.getByRole('button', { name: 'Atualizar agora' })).toHaveCount(0)
+  const cover = page.locator('.sidebar .listImage .collage').first()
+  await expect(cover).toBeVisible()
+  await expect(cover.locator('img')).toHaveCount(4)
+  await expect
+    .poll(() =>
+      cover.evaluate((root) => {
+        const area = root.getBoundingClientRect()
+        return Array.from(root.querySelectorAll('img')).filter((node) => {
+          const rect = node.getBoundingClientRect()
+          return (
+            node.naturalWidth > 0 &&
+            rect.width > 0 &&
+            rect.height > 0 &&
+            rect.left >= area.left - 1 &&
+            rect.right <= area.right + 1 &&
+            rect.top >= area.top - 1 &&
+            rect.bottom <= area.bottom + 1
+          )
+        }).length
+      }),
+    )
+    .toBe(4)
+})

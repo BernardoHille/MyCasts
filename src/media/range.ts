@@ -25,6 +25,16 @@ export function rangeHeaders(total: number, r: Interval, partial: boolean, mime:
   if (partial) h.set('Content-Range', 'bytes ' + r.start + '-' + r.end + '/' + total)
   return h
 }
+// Send both forms so browsers without filename* support still retain the extension.
+export function attachmentHeader(name: string) {
+  const clean = name.replace(/[\p{Cc}<>:"/\\|?*]/gu, '-').trim() || 'MyCasts'
+  const ascii = clean
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-zA-Z0-9 ._()+-]/g, '_')
+  const utf8 = encodeURIComponent(clean).replace(/['()]/g, (c) => '%' + c.charCodeAt(0).toString(16))
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`
+}
 export const badRange = (total: number) =>
   new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + total } })
 export const blockRange = (index: number, total: number) => ({

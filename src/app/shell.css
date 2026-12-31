@@ -128,7 +128,7 @@ button svg {
 .clip,
 .clip strong,
 .clip small,
-.navLink span:not(.listImage),
+.navLink > span:not(.listImage),
 .tileTitle,
 .tileSub {
   display: block;
@@ -451,7 +451,7 @@ kbd {
 }
 .collage {
   display: grid;
-  grid-template: 1fr 1fr/1fr 1fr;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
   overflow: hidden;
   aspect-ratio: 1;
 }

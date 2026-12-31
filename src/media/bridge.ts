@@ -23,13 +23,20 @@ export async function installWorker(onUpdate: (reg: ServiceWorkerRegistration) =
     }
   }
   if (!reg) return false
-  if (reg.waiting) onUpdate(reg)
-  reg.addEventListener('updatefound', () => {
+  // A first install may briefly be "installed" before activation. Only an older
+  // active worker and a distinct waiting one constitute an actionable update.
+  const checkUpdate = () => {
+    if (reg.active && reg.waiting && reg.waiting !== reg.active) onUpdate(reg)
+  }
+  const followInstall = () => {
     const next = reg.installing
     next?.addEventListener('statechange', () => {
-      if (next.state === 'installed' && navigator.serviceWorker.controller) onUpdate(reg)
+      if (next.state === 'installed') checkUpdate()
     })
-  })
+  }
+  checkUpdate()
+  followInstall()
+  reg.addEventListener('updatefound', followInstall)
   await navigator.serviceWorker.ready
   return true
 }

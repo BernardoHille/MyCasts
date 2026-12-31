@@ -4,6 +4,7 @@ import { cachedBlock, evict, storeBlock, usage, cacheBudget, chunkKey } from '@/
 import { TransferSlots } from '@/media/slots'
 import {
   CHUNK,
+  attachmentHeader,
   mediaVersion,
   badRange,
   blockRange,
@@ -87,12 +88,7 @@ export async function serveMedia(req: Request, report: (id: string, status: numb
     !!header,
     /^audio\/[\w.+-]+$/.test(mime) ? mime : 'application/octet-stream',
   )
-  if (u.searchParams.get('save') === '1')
-    headers.set(
-      'Content-Disposition',
-      "attachment; filename*=UTF-8''" +
-        encodeURIComponent(name.replace(/[/\\\r\n]/g, '-')).replace(/'/g, '%27'),
-    )
+  if (u.searchParams.get('save') === '1') headers.set('Content-Disposition', attachmentHeader(name))
   const init = { headers, status: header ? 206 : 200 }
   if (req.method === 'HEAD') return new Response(null, init)
   let offset = range.start
