@@ -3,6 +3,7 @@ import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { readFile, readdir, writeFile, mkdir } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { format, resolveConfig } from 'prettier'
 // Banco efêmero, somente em loopback. Não lê .env.local.
 const port = 35468
 const db = await PGlite.create()
@@ -25,7 +26,9 @@ try {
   )
   if (!stdout.includes('export type Database')) throw Error('Falha ao gerar tipos de banco.')
   await mkdir('src/server', { recursive: true })
-  await writeFile('src/server/database.types.ts', stdout)
+  const filepath = 'src/server/database.types.ts'
+  const formatted = await format(stdout, { ...(await resolveConfig(filepath)), filepath })
+  await writeFile(filepath, formatted)
 } finally {
   await server.stop()
   await db.close()

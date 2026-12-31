@@ -127,12 +127,10 @@ test('envio retomável em navegador, falha após 4 MiB, consulta de posição e 
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     const episode = async () =>
       (await library.exchange([], 0)).rows.find((v) => v.kind === 'episodes')?.data
-    await expect
-      .poll(episode)
-      .toMatchObject({
-        title: 'Canaviais',
-        file: { key: 'novo_mp3', provider: 'drive', originalName: original, checksum: 'sha256:' + sha },
-      })
+    await expect.poll(episode).toMatchObject({
+      title: 'Canaviais',
+      file: { key: 'novo_mp3', provider: 'drive', originalName: original, checksum: 'sha256:' + sha },
+    })
     expect(errors).toEqual([])
     expect(library.errors).toEqual([])
     console.log('Recebidos após a retomada', bytes.length - partSize, 'de', bytes.length)

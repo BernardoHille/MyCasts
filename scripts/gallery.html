@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MyCasts · Galeria de telas</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.4 Inter,
+          system-ui,
+          sans-serif;
+        letter-spacing: -0.02em;
+        background: var(--paper);
+        color: var(--fg);
+        --paper: #fff;
+        --fg: #161619;
+        --sub: #606069;
+        --line: #dedee3;
+        --panel: #f3f3f6;
+        --accent: #c6183d;
+        --tint: #fbe9ee;
+        color-scheme: light;
+      }
+      body.dark {
+        --paper: #0b0b0d;
+        --fg: #fff;
+        --line: #333339;
+        --sub: #b6b6bd;
+        --panel: #18181c;
+        --accent: #ff5878;
+        --tint: #361b26;
+        color-scheme: dark;
+      }
+      header,
+      main,
+      footer {
+        width: min(1820px, 100%);
+        padding-inline: clamp(16px, 3vw, 50px);
+        margin: auto;
+      }
+      header {
+        height: 74px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+      }
+      header div {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        font-size: 22px;
+        font-weight: 740;
+        letter-spacing: -0.05em;
+      }
+      header svg {
+        width: 32px;
+        height: 32px;
+      }
+      header small {
+        font-weight: 500;
+        color: var(--sub);
+        border-left: 1px solid var(--line);
+        margin-left: 9px;
+        padding-left: 18px;
+        letter-spacing: -0.025em;
+        font-size: 15px;
+      }
+      header a {
+        color: var(--accent);
+        font-weight: 600;
+        text-decoration: none;
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 34px);
+        margin: 0;
+        letter-spacing: -0.045em;
+        line-height: 1.12;
+      }
+      p {
+        margin: 6px 0;
+        color: var(--sub);
+        font-size: 14px;
+      }
+      .layout {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+        padding: 25px 0 20px;
+      }
+      .controls,
+      .nav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      select,
+      button {
+        appearance: none;
+        color: inherit;
+        background: var(--panel);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 560;
+        border: 0;
+        border-radius: 8px;
+        min-height: 42px;
+        padding: 9px 13px;
+        cursor: pointer;
+        max-width: 100%;
+      }
+      select {
+        padding-right: 29px;
+        background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 14 14' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M3 5.5L7 9l4-3.5' stroke='%23888' stroke-width='1.7' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+        background-size: 14px;
+        background-repeat: no-repeat;
+        background-position: calc(100% - 10px) center;
+      }
+      button:hover {
+        background: var(--tint);
+        color: var(--accent);
+      }
+      :focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      .gallery {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: clamp(13px, 2vw, 28px);
+        align-items: start;
+        border-block: 1px solid var(--line);
+        padding: 16px 0 22px;
+      }
+      .gallery.both {
+        grid-template-columns: minmax(0, 3.46fr) minmax(0, 1fr);
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+        text-align: center;
+      }
+      figcaption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin: 0 1px 10px;
+        font-weight: 550;
+        font-size: 14px;
+      }
+      figcaption span {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      figure a {
+        display: block;
+        cursor: zoom-in;
+        line-height: 0;
+      }
+      figure img {
+        width: 100%;
+        height: auto;
+        object-fit: contain;
+        max-height: calc(100dvh - 330px);
+        min-height: 155px;
+        border-radius: 9px;
+      }
+      .both figure img {
+        max-height: calc(100dvh - 326px);
+      }
+      .nav {
+        padding: 20px 0 5px;
+        justify-content: center;
+      }
+      .nav button {
+        width: 46px;
+        font-size: 23px;
+        line-height: 25px;
+      }
+      #screen {
+        max-width: min(430px, 100%);
+        flex: 1;
+      }
+      footer {
+        font-size: 13px;
+        color: var(--sub);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: space-between;
+        padding-top: 10px;
+        padding-bottom: 24px;
+      }
+      @media (max-width: 820px) {
+        .layout {
+          padding-block: 16px;
+        }
+        .controls {
+          width: 100%;
+          gap: 6px;
+        }
+        .controls select {
+          flex: 1;
+        }
+        .gallery.both {
+          grid-template-columns: 1fr;
+        }
+        .gallery.both figure img,
+        figure img {
+          max-height: 70dvh;
+        }
+        .gallery {
+          padding-block: 13px;
+        }
+        .nav {
+          padding: 8px 0;
+        }
+        header {
+          height: 60px;
+        }
+        header small {
+          display: none;
+        }
+        select,
+        button {
+          font-size: 13px;
+          padding-left: 9px;
+        }
+        .nav button {
+          width: 40px;
+        }
+        .controls button {
+          padding: 9px;
+        }
+        .layout p {
+          font-size: 13px;
+        }
+        figcaption {
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <!--ICON-->
+        MyCasts <small>Galeria de telas</small>
+      </div>
+      <a href="https://github.com/BernardoHille/MyCasts/tree/develop" rel="noreferrer" target="_blank"
+        >Ver projeto ↗</a
+      >
+    </header>
+    <main>
+      <div class="layout">
+        <div aria-live="polite">
+          <h1 id="title">Início</h1>
+          <p id="description"></p>
+        </div>
+        <div class="controls">
+          <select id="view" aria-label="Dimensão da tela"></select>
+          <select id="mode" aria-label="Tema">
+            <option value="light">Tema claro</option>
+            <option value="dark">Tema escuro</option>
+          </select>
+        </div>
+      </div>
+      <div class="gallery" id="gallery"></div>
+      <nav class="nav" aria-label="Navegar pelas capturas">
+        <button id="prev" type="button" aria-label="Tela anterior">‹</button>
+        <select id="screen" aria-label="Escolher tela"></select>
+        <button id="next" type="button" aria-label="Próxima tela">›</button>
+      </nav>
+    </main>
+    <footer>
+      <span id="count"></span
+      ><span>Abra a imagem para ver o PNG original. Use ← e → para trocar de tela.</span>
+    </footer>
+    <script id="dataset" type="application/json">
+      __CAPTURES__
+    </script>
+    <script>
+      const el = (id) => document.getElementById(id)
+      const { screens, assets } = JSON.parse(el('dataset').textContent)
+      const mode = el('mode'),
+        view = el('view'),
+        screenChoice = el('screen'),
+        box = el('gallery')
+      const keys = Object.keys(screens).filter((key) => assets.some((a) => a.key === key))
+      const state = new URLSearchParams(location.hash.slice(1))
+      const prefersPhone = matchMedia('(max-width:820px)').matches
+      const PC = '1440x900',
+        PHONE = '390x844'
+      keys.forEach((key, i) =>
+        screenChoice.add(new Option(String(i + 1).padStart(2, '0') + '   ' + screens[key], key)),
+      )
+      if (keys.includes(state.get('tela'))) screenChoice.value = state.get('tela')
+      mode.value = state.get('tema') === 'dark' ? 'dark' : 'light'
+      const size = (v) => v.replace('x', ' × ')
+      const caption = (v) =>
+        v === PC
+          ? 'Computador'
+          : v === PHONE
+            ? 'Celular'
+            : Number(v.split('x')[0]) < 760
+              ? 'Tela compacta'
+              : 'Tela ampliada'
+      function render(preferred = view.value) {
+        const k = screenChoice.value,
+          index = keys.indexOf(k)
+        let choices = assets.filter((a) => a.key === k && a.theme === mode.value).map((a) => a.viewport)
+        if (!choices.length) {
+          mode.value = mode.value === 'dark' ? 'light' : 'dark'
+          choices = assets.filter((a) => a.key === k && a.theme === mode.value).map((a) => a.viewport)
+        }
+        const all = choices.includes(PC) && choices.includes(PHONE)
+        const options = [
+          ...new Set([PC, PHONE, ...choices.sort((a, b) => parseInt(a) - parseInt(b))]),
+        ].filter((v) => choices.includes(v))
+        view.replaceChildren()
+        if (all) view.add(new Option('Comparar telas', 'both'))
+        for (const v of options)
+          view.add(new Option((v === PC || v === PHONE ? caption(v) + ' · ' : '') + size(v), v))
+        if ([...view.options].some((o) => o.value === preferred)) view.value = preferred
+        else if (prefersPhone && choices.includes(PHONE)) view.value = PHONE
+        const compare = view.value === 'both'
+        const dims = compare ? [PC, PHONE] : [view.value]
+        document.body.classList.toggle('dark', mode.value === 'dark')
+        el('title').textContent = screens[k]
+        const type =
+          keys.indexOf('login') >= 0 && index >= keys.indexOf('login')
+            ? 'Versão privada · Identidade e acervo de teste'
+            : 'Demonstração · Conteúdo fictício'
+        el('description').textContent = type
+        el('count').textContent =
+          index + 1 + ' de ' + keys.length + ' telas · ' + assets.length + ' capturas em dois temas'
+        box.classList.toggle('both', compare)
+        box.replaceChildren()
+        for (const v of dims) {
+          const f = document.createElement('figure'),
+            c = document.createElement('figcaption'),
+            s = document.createElement('span'),
+            a = document.createElement('a'),
+            img = document.createElement('img')
+          c.textContent = caption(v)
+          s.textContent = size(v)
+          c.append(s)
+          a.href = 'screens/' + mode.value + '/' + v + '/' + k + '.png'
+          a.target = '_blank'
+          a.rel = 'noreferrer'
+          img.alt = screens[k] + ' · ' + caption(v) + ' · ' + size(v)
+          img.src = a.href
+          a.append(img)
+          f.append(c, a)
+          box.append(f)
+        }
+        const id = new URLSearchParams({ tela: k, tema: mode.value, formato: view.value })
+        try {
+          history.replaceState(null, '', '#' + id)
+        } catch {}
+      }
+      function move(n) {
+        screenChoice.value = keys[(keys.indexOf(screenChoice.value) + n + keys.length) % keys.length]
+        render()
+      }
+      el('prev').onclick = () => move(-1)
+      el('next').onclick = () => move(1)
+      for (const control of [mode, view, screenChoice]) control.onchange = () => render()
+      document.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.target.tagName === 'SELECT') return
+        if (e.key === 'ArrowLeft') move(-1)
+        if (e.key === 'ArrowRight') move(1)
+      })
+      render(state.get('formato') || (prefersPhone ? PHONE : 'both'))
+    </script>
+  </body>
+</html>

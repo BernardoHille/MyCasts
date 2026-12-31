@@ -19,7 +19,9 @@
     "e2e:private": "playwright test -c playwright.private.config.ts",
     "e2e:windows": "playwright test -c playwright.windows.config.ts --project=chrome --project=msedge",
     "e2e:install": "playwright test -c playwright.windows.config.ts --project=install",
+    "e2e:cache": "playwright test -c playwright.cache.config.ts",
     "e2e:long": "playwright test -c playwright.long.config.ts",
+    "gallery": "node scripts/gallery.mjs",
     "format": "prettier --write src scripts tests",
     "db:types": "node scripts/db-types.mjs"
   },
