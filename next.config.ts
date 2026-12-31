@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next'
+const directRSS = process.env.VERCEL === '1' || process.env.NEXT_PUBLIC_RSS_DIRECT === 'true'
 const config: NextConfig = {
+  env: { NEXT_PUBLIC_RSS_DIRECT: String(directRSS) },
   poweredByHeader: false,
   distDir: process.env.NEXT_PUBLIC_DEMO === 'true' ? '.next-demo' : '.next',
   devIndicators: false,
@@ -29,8 +31,9 @@ const config: NextConfig = {
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
           {
             key: 'Content-Security-Policy',
-            value:
-              "default-src 'self'; connect-src 'self' https://www.googleapis.com https://content.googleapis.com",
+            value: directRSS
+              ? "default-src 'self'; connect-src 'self' https:"
+              : "default-src 'self'; connect-src 'self' https://www.googleapis.com https://content.googleapis.com",
           },
         ],
       },

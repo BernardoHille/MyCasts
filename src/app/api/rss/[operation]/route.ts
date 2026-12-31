@@ -35,9 +35,16 @@ export async function POST(req: Request, context: Context) {
     if (operation === 'probe') {
       const part = await fetchPublic(url, { start: 0, end: 0 }, req.signal)
       const size = validateAudio(part, 0, 0)
-      return Response.json({ size, version: version(part, size), mime: part.type })
+      return Response.json({
+        size,
+        version: version(part, size),
+        mime: part.type,
+        resolved: process.env.NEXT_PUBLIC_RSS_DIRECT === 'true' ? part.resolved : undefined,
+      })
     }
     if (operation === 'audio') {
+      if (process.env.VERCEL === '1' || process.env.NEXT_PUBLIC_RSS_DIRECT === 'true')
+        throw new HTTPError(404)
       const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.get('range') || '')
       if (!match) throw new HTTPError(416)
       const start = Number(match[1]),

@@ -10,6 +10,7 @@ const ART = 'mycasts-art-v1'
 const paths = [
   '/manifest.webmanifest',
   '/tags.js',
+  '/licencas.txt',
   '/brand/mark.svg',
   '/brand/icon-192.png',
   '/brand/icon-512.png',

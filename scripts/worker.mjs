@@ -1,3 +1,4 @@
+import './licenses.mjs'
 import { build } from 'esbuild'
 import { readdirSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
@@ -18,6 +19,9 @@ await build({
   legalComments: 'inline',
   define: {
     __DEV__: JSON.stringify(dev),
+    'process.env.NEXT_PUBLIC_RSS_DIRECT': JSON.stringify(
+      String(process.env.VERCEL === '1' || process.env.NEXT_PUBLIC_RSS_DIRECT === 'true'),
+    ),
     __ART__: JSON.stringify(
       process.env.NEXT_PUBLIC_DEMO === 'true'
         ? readdirSync('public/demo')

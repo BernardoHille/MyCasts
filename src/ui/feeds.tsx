@@ -188,6 +188,12 @@ function Selection({ preview, feed, onClose }: { preview: Preview; feed?: Feed; 
         />
         {!connected && <Setting link="drive" title="Conectar Google Drive" icon={Link} />}
       </Section>
+      {process.env.NEXT_PUBLIC_RSS_DIRECT === 'true' && (
+        <p className="note">
+          O áudio é lido diretamente da origem. A reprodução e a cópia dependem da permissão de acesso do
+          servidor do podcast.
+        </p>
+      )}
       <p className="note">
         Importe apenas conteúdos que você tem permissão para acessar e guardar. O endereço público do
         áudio pode deixar de funcionar se o editor remover o episódio.

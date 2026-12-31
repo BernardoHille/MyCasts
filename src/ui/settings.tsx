@@ -362,7 +362,7 @@ export function Privacy() {
 }
 const licenses = [
   [
-    'React, React DOM, Next.js, Radix UI, Supabase, fast-xml-parser, ipaddr.js, music-metadata, Zod e Zustand',
+    'React, React DOM, Next.js, @next/env, @noble/hashes, Radix UI, Supabase, Tailwind CSS, fast-xml-parser, ipaddr.js, music-metadata, Zod e Zustand',
     'MIT',
   ],
   ['Dexie e Sharp', 'Apache 2.0'],
@@ -418,6 +418,9 @@ export function About() {
         ))}
       </Section>
       <Section title="Licenças de terceiros">
+        <a href="/licencas.txt" className="textAction" target="_blank" rel="noreferrer">
+          Ler licenças e avisos
+        </a>
         {licenses.map(([title, license]) => (
           <Setting title={title} key={title}>
             <span>{license}</span>

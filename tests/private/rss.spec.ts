@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
-import { LocalLibrary } from './simulator'
-import type { Episode } from '../../src/core/model'
+import { LocalLibrary, show, episode } from './simulator'
+import { defaultQueue, type Episode } from '../../src/core/model'
+import { readRange } from '../../src/media/range'
 
 test('RSS de teste · confere links sem perder edições ou duplicar GUIDs e preserva a biblioteca ao remover o feed', async ({
   context,
@@ -91,6 +92,100 @@ test('RSS de teste · confere links sem perder edições ou duplicar GUIDs e pre
     expect(await entries()).toHaveLength(2)
     expect(errors).toEqual([])
     expect(library.errors).toEqual([])
+  } finally {
+    await page.close()
+    await library.db.close()
+  }
+})
+test('RSS · reprodução por intervalos no modo de distribuição definido no build', async ({
+  page,
+  context,
+  request,
+}) => {
+  const library = new LocalLibrary()
+  const sample = readFileSync('fixtures/audio/serra.mp3')
+  const key = 'https://audio.example.org/montanha.mp3'
+  const resolved = 'https://cdn.example.org/serra.mp3'
+  const audio: Episode = {
+    ...episode,
+    duration: 24048,
+    enclosure: key,
+    file: {
+      provider: 'rss',
+      key,
+      version: 'v1',
+      size: sample.length,
+      mime: 'audio/mpeg',
+      name: 'serra.mp3',
+    },
+  }
+  const q = { ...defaultQueue, current: audio.id }
+  const csp = (await request.get('/sw.js')).headers()['content-security-policy']
+  const direct = csp.includes("connect-src 'self' https:") && !csp.includes('https://www.googleapis.com')
+  await library.start(false)
+  await library.exchange(
+    [
+      { kind: 'podcasts', id: show.id, data: show, revision: 0, changed: 1 },
+      { kind: 'episodes', id: audio.id, data: audio, revision: 0, changed: 2 },
+      { kind: 'queue', id: q.id, data: q, revision: 0, changed: 3 },
+    ],
+    0,
+  )
+  await library.wire(context)
+  const probes: string[] = []
+  const calls: string[] = []
+  const leaks: string[] = []
+  await context.route('**/api/rss/probe', (route) => {
+    probes.push(route.request().postDataJSON().url)
+    return route.fulfill({ json: { size: sample.length, mime: 'audio/mpeg', version: 'v1', resolved } })
+  })
+  await context.route(
+    (url) => url.href === resolved || url.pathname === '/api/rss/audio',
+    async (route) => {
+      const r = route.request()
+      const headers = {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Range',
+        'Access-Control-Expose-Headers': 'Content-Range,Content-Length',
+      }
+      if (r.method() === 'OPTIONS') return route.fulfill({ headers, status: 204 })
+      const h = await r.allHeaders()
+      if (r.url() === resolved) {
+        for (const name of ['referer', 'authorization', 'cookie']) if (h[name]) leaks.push(name)
+        calls.push(r.method() + ' direto')
+      } else {
+        const payload = r.postDataJSON()
+        calls.push(r.method() + ' local')
+        if (payload.url !== key || payload.version !== 'v1' || h['x-mycasts'] !== '1')
+          return route.fulfill({ status: 403 })
+      }
+      const range = readRange(h.range || null, sample.length)
+      if (!range) return route.fulfill({ status: 416 })
+      return route.fulfill({
+        status: 206,
+        headers: {
+          ...headers,
+          'Content-Range': 'bytes ' + range.start + '-' + range.end + '/' + sample.length,
+          'Content-Type': 'audio/mpeg',
+        },
+        body: sample.subarray(range.start, range.end + 1),
+      })
+    },
+  )
+  try {
+    await page.goto('/')
+    await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+    await page.getByRole('button', { name: 'Reproduzir', exact: true }).click({ timeout: 10000 })
+    const pos = () =>
+      page.locator('footer input[aria-label="Posição de reprodução"]').inputValue().then(Number)
+    await expect.poll(pos, { timeout: 10000 }).toBeGreaterThan(500)
+    await page.getByRole('button', { name: 'Pausar', exact: true }).click()
+    expect(leaks).toEqual([])
+    expect(calls).toEqual([direct ? 'GET direto' : 'POST local'])
+    expect(probes).toEqual(direct ? [key] : [])
+    expect(library.refresh).toBe(0)
+    expect(library.errors).toEqual([])
+    console.log('RSS com fonte controlada', { calls, probes: probes.length, leaks })
   } finally {
     await page.close()
     await library.db.close()

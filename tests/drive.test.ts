@@ -231,3 +231,46 @@ it('ignora uma autorização recebida depois de desconectar o Drive', async () =
   expect(await driveToken('test')).toBe('new')
   expect(api).toHaveBeenCalledTimes(2)
 })
+describe('RSS com leitura direta na implantação hospedada', () => {
+  const file = { ...ep.file, key: 'https://feed.example.org/sample.mp3', provider: 'rss' as const }
+  const target = 'https://audio.example.org/sample.mp3'
+  const fakeProbe = { size: file.size, version: file.version, resolved: target }
+  it('usa somente a URL validada, sem cookies, redirecionamentos ou token do titular', async () => {
+    const bytes = () =>
+      new Response(new Uint8Array([3]), { status: 206, headers: { 'Content-Type': 'audio/mpeg' } })
+    const http = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(fakeProbe))
+      .mockResolvedValueOnce(bytes())
+      .mockResolvedValueOnce(bytes())
+    vi.stubGlobal('fetch', http)
+    const source = provider('owner', true)
+    for (const n of [1, 2]) await source.read(file, { start: n, end: n }, controller())
+    expect(http.mock.calls[0][0]).toBe('/api/rss/probe')
+    expect(http).toHaveBeenCalledTimes(3)
+    expect(http.mock.calls[1][0]).toBe(target)
+    expect(http.mock.calls[1][1]).toMatchObject({
+      credentials: 'omit',
+      redirect: 'error',
+      mode: 'cors',
+      referrerPolicy: 'no-referrer',
+    })
+    expect(http.mock.calls[1][1].headers).toEqual({ Range: 'bytes=1-1' })
+  })
+  it('explica uma origem que bloqueia CORS e ignora uma mudança de versão', async () => {
+    const http = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json(fakeProbe))
+      .mockRejectedValueOnce(new TypeError('CORS'))
+      .mockResolvedValueOnce(Response.json({ ...fakeProbe, version: 'nova' }))
+    vi.stubGlobal('fetch', http)
+    const source = provider('owner', true)
+    await expect(source.read(file, { start: 0, end: 5 }, controller())).rejects.toMatchObject({
+      status: 424,
+    })
+    await expect(source.read(file, { start: 0, end: 5 }, controller())).rejects.toMatchObject({
+      status: 409,
+    })
+    expect(http).toHaveBeenCalledTimes(3)
+  })
+})

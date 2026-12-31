@@ -171,7 +171,7 @@ export async function fetchPublic(
       continue
     }
     if (part.bytes.byteLength > max) throw new HTTPError(413)
-    return part
+    return { ...part, resolved: url.href }
   }
   throw new HTTPError(422)
 }

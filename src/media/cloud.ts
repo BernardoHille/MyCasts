@@ -17,6 +17,7 @@ export class TransportError extends UserError {
             404: 'O arquivo não está mais disponível. Os dados do episódio foram preservados.',
             409: 'O original mudou. Sincronize a biblioteca antes de continuar.',
             416: 'Trecho indisponível. Verifique a versão do arquivo.',
+            424: 'Este servidor RSS não permitiu o acesso direto. Confira o feed ou use uma cópia autorizada no Drive.',
             429: 'Cota de acesso atingida. Tente novamente em alguns minutos.',
             507: 'Espaço insuficiente para concluir o download.',
           } as Record<number, string>
@@ -31,6 +32,7 @@ let generation = 0
 export function clearGrant() {
   generation++
   checked.clear()
+  endpoints.clear()
   grant = undefined
   refreshing = undefined
 }
@@ -106,7 +108,80 @@ async function checkCurrent(account: string, file: AudioFile, signal: AbortSigna
   if (checked.size > 80) checked.clear()
   checked.set(key, Date.now() + 60000)
 }
-export function provider(account: string): StorageProvider {
+// The Vercel build only resolves the public source. Audio goes directly to the browser.
+const endpoints = new Map<string, { url: string; expires: number }>()
+async function readFeed(account: string, file: AudioFile, range: Interval, signal: AbortSignal) {
+  const key = JSON.stringify([account, file.key, file.version, file.size])
+  const attempt = generation
+  let target = endpoints.get(key)
+  if (!target || target.expires <= Date.now()) {
+    const res = await fetch('/api/rss/probe', {
+      signal,
+      cache: 'no-store',
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-MyCasts': '1' },
+      body: JSON.stringify({ url: file.key }),
+    })
+    if (!res.ok) throw new TransportError(res.status)
+    const data = await res.json()
+    if (attempt !== generation) throw new TransportError(401)
+    if (data.version !== file.version || data.size !== file.size) throw new TransportError(409)
+    if (typeof data.resolved !== 'string') throw new TransportError(424)
+    const url = new URL(data.resolved)
+    if (
+      url.protocol !== 'https:' ||
+      url.port ||
+      url.username ||
+      url.password ||
+      !url.hostname.includes('.')
+    )
+      throw new TransportError(424)
+    target = { url: url.href, expires: Date.now() + 60000 }
+    if (endpoints.size >= 60) endpoints.clear()
+    endpoints.set(key, target)
+  }
+  let response: Response
+  try {
+    response = await fetch(target.url, {
+      signal,
+      cache: 'no-store',
+      method: 'GET',
+      mode: 'cors',
+      redirect: 'error',
+      referrerPolicy: 'no-referrer',
+      credentials: 'omit',
+      headers: { Range: 'bytes=' + range.start + '-' + range.end },
+    })
+  } catch {
+    endpoints.delete(key)
+    if (signal.aborted || (typeof navigator !== 'undefined' && navigator.onLine === false))
+      throw new TransportError(503)
+    throw new TransportError(424)
+  }
+  if (!response.ok) {
+    endpoints.delete(key)
+    if (response.status === 401 || response.status === 403) {
+      await response.body?.cancel()
+      throw new TransportError(424)
+    }
+    return response
+  }
+  if (
+    response.status !== 206 ||
+    !/^(audio\/[\w.+-]+|application\/(octet-stream|ogg))$/i.test(
+      (response.headers.get('Content-Type') || '').split(';')[0].trim(),
+    )
+  ) {
+    await response.body?.cancel()
+    throw new TransportError(424)
+  }
+  return response
+}
+export function provider(
+  account: string,
+  directRSS = process.env.NEXT_PUBLIC_RSS_DIRECT === 'true',
+): StorageProvider {
   return {
     async read(file, range, signal) {
       const init = {
@@ -125,6 +200,7 @@ export function provider(account: string): StorageProvider {
         )
       }
       if (file.provider === 'rss' && !DEMO) {
+        if (directRSS) return readFeed(account, file, range, signal)
         return fetch('/api/rss/audio', {
           ...init,
           method: 'POST',
