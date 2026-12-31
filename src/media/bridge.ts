@@ -5,7 +5,24 @@ import { TransportError } from './cloud'
 import { blockRange, CHUNK, mediaVersion } from './range'
 export async function installWorker(onUpdate: (reg: ServiceWorkerRegistration) => void) {
   if (!('serviceWorker' in navigator)) return false
-  const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+  const workers = navigator.serviceWorker
+  const current = async () => {
+    if (!workers.controller) return
+    const previous = await workers.getRegistration('/')
+    if (!previous?.active || previous.scope !== location.origin + '/') return
+    const url = new URL(previous.active.scriptURL)
+    if (url.origin === location.origin && url.pathname === '/sw.js') return previous
+  }
+  // A previously installed worker may still be serving an offline shell after an update.
+  let reg = !navigator.onLine ? await current() : undefined
+  if (!reg) {
+    try {
+      reg = await workers.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+    } catch {
+      reg = await current()
+    }
+  }
+  if (!reg) return false
   if (reg.waiting) onUpdate(reg)
   reg.addEventListener('updatefound', () => {
     const next = reg.installing

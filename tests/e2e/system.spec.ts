@@ -25,7 +25,7 @@ test('Media Session · expõe dados reais e atende aos comandos do sistema', asy
   })
   await page.goto('/')
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
-  await control(page, 'Reproduzir').click()
+  await page.locator('footer').getByRole('button', { name: 'Reproduzir', exact: true }).click()
   const title = () => page.evaluate(() => navigator.mediaSession.metadata?.title)
   const state = () => page.evaluate(() => navigator.mediaSession.playbackState)
   await expect.poll(state).toBe('playing')
@@ -64,7 +64,9 @@ test('PWA · espera uma pausa para atualizar e preserva posição e downloads', 
 }) => {
   await page.goto('/')
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
-  await control(page, 'Reproduzir').click()
+  await control(page, 'Downloads').first().click()
+  await expect(page.locator('main .episodeRow')).toHaveCount(3)
+  await page.locator('footer').getByRole('button', { name: 'Reproduzir', exact: true }).click()
   await expect.poll(async () => Number(await slider(page).inputValue())).toBeGreaterThan(2557300)
   await page.evaluate(async () => {
     await navigator.serviceWorker.register('/sw.js?versao=2', { scope: '/', updateViaCache: 'none' })
@@ -80,10 +82,21 @@ test('PWA · espera uma pausa para atualizar e preserva posição e downloads', 
   await apply.click()
   await reload
   await expect.poll(async () => Number(await slider(page).inputValue())).toBeCloseTo(position, -3)
-  await expect(control(page, 'Reproduzir')).toBeVisible()
+  await expect(
+    page.locator('footer').getByRole('button', { name: 'Reproduzir', exact: true }),
+  ).toBeVisible()
+  await page.addInitScript(() => {
+    // Chromium can reject re-registration when a just-activated script URL differs.
+    navigator.serviceWorker.register = async () => {
+      throw new TypeError('sem rede')
+    }
+  })
   await context.setOffline(true)
   await page.reload()
   await expect.poll(async () => Number(await slider(page).inputValue())).toBeCloseTo(position, -3)
   await control(page, 'Downloads').first().click()
   await expect(page.locator('main .episodeRow')).toHaveCount(3)
+  await expect(page.getByText('Abra em HTTPS ou localhost para ativar a reprodução.')).toHaveCount(0)
+  await page.locator('main .rowImage').first().click()
+  await expect(control(page, 'Pausar').first()).toBeVisible()
 })
