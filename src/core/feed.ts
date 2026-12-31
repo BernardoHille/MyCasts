@@ -55,6 +55,21 @@ export function unseen(
   )
   return entries.filter((e) => !stored.has(feedIdentity(e)) && !urls.has(e.enclosure))
 }
+// A changed URL is offered explicitly. A copy preserved in Drive always wins.
+export function revisitable(entries: FeedEpisode[], known: Episode[], feedId?: string) {
+  if (!feedId) return []
+  const byGuid = new Map(
+    known
+      .filter((e) => e.feedId === feedId && e.file.provider === 'rss' && e.guid)
+      .map((e) => [e.guid, e]),
+  )
+  const used = new Map(known.filter((e) => e.file.provider === 'rss').map((e) => [e.file.key, e.id]))
+  return entries.flatMap((entry) => {
+    const current = byGuid.get(feedIdentity(entry))
+    if (!current || (used.has(entry.enclosure) && used.get(entry.enclosure) !== current.id)) return []
+    return [{ entry, current }]
+  })
+}
 export const fingerprint = (e: FeedEpisode) => digest(feedIdentity(e)).slice(0, 24)
 export function recentEntries(entries: FeedEpisode[], feed: Feed) {
   const previous = new Set(feed.seen)

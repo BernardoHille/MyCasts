@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Rss, RefreshCw, Link, Trash2, Pencil, Plus, ArrowRight } from 'lucide-react'
 import { DEMO, type Feed } from '@/core/model'
 import { count, date, duration, errorMessage, size } from '@/core/format'
-import { unseen } from '@/core/feed'
+import { revisitable, unseen } from '@/core/feed'
 import { data, mutate, useData } from '@/data/store'
 import { inspectFeed, refreshFeeds, stopFeeds, subscribeFeed, useFeedJob } from '@/data/rss'
 import { Button, Cover, Empty, Field, Heading, Icon, ProgressBar, Section } from './base'
@@ -49,16 +49,22 @@ function Selection({ preview, feed, onClose }: { preview: Preview; feed?: Feed; 
   const [chosen, setChosen] = useState<Set<string>>(new Set()),
     [limit, setLimit] = useState(40)
   const [auto, setAuto] = useState(!!feed?.automatic),
-    [preserve, setPreserve] = useState(false)
+    [preserve, setPreserve] = useState(false),
+    [recheck, setRecheck] = useState(false)
   const available = useMemo(
     () => unseen(preview.entries, Object.values(episodes), feed?.id),
     [preview, episodes, feed],
   )
+  const existing = useMemo(
+    () => revisitable(preview.entries, Object.values(episodes), feed?.id),
+    [preview, episodes, feed],
+  )
+  const moved = existing.filter(({ entry, current }) => entry.enclosure !== current.file.key)
   const selected = available.filter((e) => chosen.has(e.guid))
   const all = !!available.length && selected.length === available.length
   const apply = async () => {
     if (
-      (await subscribeFeed({ preview, feed, selected, automatic: auto, preserve })) &&
+      (await subscribeFeed({ preview, feed, selected, automatic: auto, preserve, recheck })) &&
       !useFeedJob.getState().error
     )
       onClose()
@@ -141,6 +147,26 @@ function Selection({ preview, feed, onClose }: { preview: Preview; feed?: Feed; 
           <Button onClick={() => setLimit((v) => v + 40)}>Mostrar mais</Button>
         )}
       </Section>
+      {existing.length > 0 && (
+        <Section title="Arquivos na biblioteca">
+          {moved.length > 0 && (
+            <p className="note">
+              {count(moved.length, 'endereço de áudio mudou', 'endereços de áudio mudaram')} no feed.
+            </p>
+          )}
+          <Toggle
+            title="Conferir e atualizar os áudios"
+            sub={
+              'Verifica ' +
+              count(existing.length, 'link') +
+              ' e atualiza as versões alteradas. Mantém seus títulos, progresso e cópias no Drive. Versões novas precisam de outro download.'
+            }
+            value={recheck}
+            onChange={setRecheck}
+            disabled={!!job.busy}
+          />
+        </Section>
+      )}
       <Section title="Como acompanhar">
         <Toggle
           title="Importar novos episódios"

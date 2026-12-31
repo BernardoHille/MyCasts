@@ -4,6 +4,7 @@ import {
   feedKey,
   fingerprint,
   recentEntries,
+  revisitable,
   unseen,
   type FeedEpisode,
   type FeedPreview,
@@ -129,9 +130,10 @@ interface Selection {
   automatic: boolean
   preserve: boolean
   scheduled?: boolean
+  recheck?: boolean
 }
 async function importFeed(
-  { preview, feed, selected, automatic, preserve, scheduled }: Selection,
+  { preview, feed, selected, automatic, preserve, scheduled, recheck }: Selection,
   signal: AbortSignal,
 ) {
   const lib = data().lib
@@ -151,20 +153,26 @@ async function importFeed(
     artwork: preview.cover,
   }
   const next: Feed = { id, podcastId: podcast.id, url: preview.url, automatic, refreshed: Date.now() }
-  const wanted = unseen(selected, Object.values(lib.episodes), id)
+  const known = Object.values(lib.episodes)
+  const wanted = unseen(selected, known, id)
+  const existingFiles = recheck ? revisitable(preview.entries, known, id) : []
+  const replaced: { fresh: Episode; previous: Episode }[] = []
+  const probes = [...wanted.map((entry) => ({ entry, current: undefined })), ...existingFiles]
   const added: Episode[] = [],
     failures = new Set<string>()
   let error = ''
-  for (const item of wanted) {
+  for (const [index, { entry: item, current }] of probes.entries()) {
     signal.throwIfAborted()
     status({
       busy: 'Conferindo os arquivos de ' + podcast.name,
-      done: added.length + failures.size,
-      total: wanted.length,
+      done: index,
+      total: probes.length,
     })
     try {
       const result = await post<Probe>('rss/probe', { url: item.enclosure }, signal)
-      added.push(feedEpisode(item, next, result))
+      const fresh = feedEpisode(item, next, result)
+      if (!current) added.push(fresh)
+      else if (fileKey(fresh.file) !== fileKey(current.file)) replaced.push({ fresh, previous: current })
     } catch (e) {
       signal.throwIfAborted()
       error = errorMessage(e, 'O servidor do áudio não respondeu.')
@@ -190,12 +198,24 @@ async function importFeed(
   updates.push({ kind: 'feeds', data: next })
   const inserted = added.filter((ep) => !data().lib.episodes[ep.id])
   for (const data of inserted) updates.push({ kind: 'episodes', data })
+  for (const { fresh, previous } of replaced) {
+    const current = data().lib.episodes[previous.id]
+    if (!current || current.feedId !== id || fileKey(current.file) !== fileKey(previous.file)) continue
+    updates.push({
+      kind: 'episodes',
+      data: {
+        ...current,
+        enclosure: fresh.enclosure,
+        file: { ...fresh.file, originalName: current.file.originalName || current.file.name },
+      },
+    })
+  }
   await mutate(updates, true)
   if (failures.size)
     status({
       error:
         count(failures.size, 'arquivo') +
-        ' sem importar. ' +
+        ' sem confirmar. ' +
         error +
         ' Atualize o feed para tentar de novo.',
     })

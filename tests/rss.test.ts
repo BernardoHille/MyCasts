@@ -7,7 +7,7 @@ import {
   validateAudio,
 } from '@/server/public-source'
 import { parseFeed, rssDuration } from '@/server/rss'
-import { feedEpisode, feedKey, fingerprint, recentEntries, unseen } from '@/core/feed'
+import { feedEpisode, feedKey, fingerprint, recentEntries, revisitable, unseen } from '@/core/feed'
 const url = 'https://feeds.example.org/programa.xml'
 const item =
   '<item><title>Uma &amp; outra</title><description><![CDATA[<p>Exemplo</p>]]></description><guid isPermaLink="false">001</guid><itunes:duration>1:02:03</itunes:duration><itunes:episode>042</itunes:episode><pubDate>Sun, 18 Feb 2024 23:05:00 -0300</pubDate><enclosure url="https://audio.example.org/ep.mp3?a=1&amp;b=2" type="audio/mpeg" length="8000"/></item>'
@@ -113,6 +113,19 @@ it('mantém a identidade entre aparelhos, mesmo após preservar o áudio no Driv
     { size: 201, mime: 'audio/mpeg', version: '2' },
     2,
   )
+  const updated = { ...entry, enclosure: 'https://audio.example.org/novo.mp3' }
+  expect(revisitable([updated], [a], source.id)).toEqual([{ entry: updated, current: a }])
+  expect(revisitable([updated], [a], 'outro')).toEqual([])
+  expect(revisitable([updated], [{ ...a, file: { ...a.file, provider: 'drive' } }], source.id)).toEqual(
+    [],
+  )
+  expect(
+    revisitable(
+      [updated],
+      [a, { ...b, id: 'outro', file: { ...b.file, key: updated.enclosure }, guid: 'outro' }],
+      source.id,
+    ),
+  ).toEqual([])
   expect(a.id).toBe(b.id)
   expect(a.file.name).toMatch(/\.mp3$/)
   expect(unseen([entry], [{ ...a, file: { provider: 'drive', key: 'preservado' } }], 'outro')).toEqual(
