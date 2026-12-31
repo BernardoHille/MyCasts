@@ -439,7 +439,7 @@ export function DetailNav({
 }) {
   return (
     <div className="detailNav">
-      <button aria-label="Voltar" onClick={() => back(target)}>
+      <button aria-label={'Voltar · ' + (label ?? names[target])} onClick={() => back(target)}>
         <ArrowLeft size={20} />
         {label ?? names[target]}
       </button>

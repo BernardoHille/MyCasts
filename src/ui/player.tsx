@@ -124,7 +124,11 @@ function Volume() {
 function Speed() {
   const value = usePlayback((s) => s.speed)
   return (
-    <Icon label="Velocidade de reprodução" className="speed" onClick={() => modal({ type: 'speed' })}>
+    <Icon
+      label={'Velocidade de reprodução · ' + number(value, 2) + '×'}
+      className="speed"
+      onClick={() => modal({ type: 'speed' })}
+    >
       {number(value, 2)}×
     </Icon>
   )
@@ -140,12 +144,18 @@ function Sleep() {
   }, [sleep])
   return (
     <Icon
-      label="Temporizador"
+      label={
+        !sleep
+          ? 'Temporizador'
+          : sleep === 'end'
+            ? 'Temporizador · Fim do episódio'
+            : 'Temporizador ativo · ' + (now ? time(Math.max(0, sleep - now)) : 'Ativo')
+      }
       className={sleep ? 'accent activeTimer' : ''}
       onClick={() => modal({ type: 'sleep' })}
     >
       <Timer size={21} />
-      {sleep && <small>{sleep === 'end' ? 'Fim' : now ? time(sleep - now) : 'Ativo'}</small>}
+      {sleep && <small aria-hidden>{sleep === 'end' ? 'Fim' : now ? time(sleep - now) : 'Ativo'}</small>}
     </Icon>
   )
 }

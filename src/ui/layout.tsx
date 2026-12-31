@@ -131,7 +131,12 @@ function Sidebar() {
           {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeft size={18} />}
         </Icon>
       </div>
-      <button className="sideSearch" aria-label="Buscar na biblioteca" onClick={() => find()}>
+      <button
+        className="sideSearch"
+        title="Buscar na biblioteca"
+        aria-keyshortcuts="Control+k Meta+k"
+        onClick={() => find()}
+      >
         <Search size={17} />
         <span>Buscar</span>
         <kbd>Ctrl K</kbd>
@@ -181,13 +186,9 @@ function Sidebar() {
       </nav>
       <div className="sideFoot">
         <NavItem page="import" />
-        <button
-          aria-label="Conta e configurações"
-          onClick={() => go('settings')}
-          className="profile"
-          title="Configurações"
-        >
-          <span className="avatar">
+        <button onClick={() => go('settings')} className="profile" title="Configurações">
+          <span className="sr-only">Conta e configurações</span>
+          <span className="avatar" aria-hidden>
             {DEMO ? <Headphones size={17} /> : account?.name?.slice(0, 1).toUpperCase()}
           </span>
           <span className="clip">

@@ -16,7 +16,7 @@ test('controles de rede, armazenamento e aparência preservam os downloads', asy
   await expect(page.getByText(/3 episódios verificados/)).toBeVisible()
   await button('Voltar').click()
   await expect(main.locator('.episodeRow')).toHaveCount(3)
-  await button('Conta e configurações').click()
+  await page.getByRole('button', { name: /Conta e configurações/ }).click()
   await page.getByLabel('Tema', { exact: true }).selectOption('dark')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await page.getByLabel('Avançar', { exact: true }).selectOption('45')
