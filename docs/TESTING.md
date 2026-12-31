@@ -37,7 +37,7 @@ O Playwright inicia e encerra servidores locais com origens exclusivas. A suíte
 | `npm run e2e:compat` | 3474 | Verificar suporte local no Chromium, Firefox e WebKit, repetir a matriz nos dois últimos e reproduzir no Firefox |
 | `npm run e2e:webkit-audio` | 3474 | Executar a prova de reprodução do WebKit separadamente, inclusive onde o decodificador recusa a mídia |
 | `npm run e2e:install` | 3477 | Chromium completo temporário, instalação via DevTools, abertura em janela própria, recarga offline e desinstalação |
-| `npm run e2e:cache` | 3476 | Dez minutos de escuta real no Chrome e no Edge, retrocesso e reabertura |
+| `npm run e2e:cache` | 3476 | Dez minutos de escuta real no Chrome e no Edge, retrocesso, reabertura e interrupções simuladas |
 | `npm run e2e:long` | 3478 e 3479 | Dois cenários de 30 minutos em paralelo, com e sem sincronização |
 
 Rode em sequência os comandos que compartilham a mesma porta. A suíte de reinicialização usa pastas de perfil temporárias isoladas e descarta os dados ao concluir. Não recompile enquanto um teste usa a mesma pasta de build. A instalação de teste é feita numa origem fixa de demonstração com perfil temporário. O teste remove essa instalação ao terminar. O Chrome documenta [a verificação de PWAs](https://developer.chrome.com/docs/devtools/progressive-web-apps) e o [domínio PWA do DevTools](https://chromedevtools.github.io/devtools-protocol/tot/PWA/).
@@ -86,6 +86,7 @@ npm run build
 9. Rode a varredura por ID, subpastas e Changes com respostas conhecidas. Verifique movimentos, renomeações, duplicatas, itens ausentes, cancelamentos e versões. Nos feeds, revise XML, URLs públicas, mudanças de endereço sem duplicar GUID, capa, origem com CORS e preservação das edições.
 10. Importe MP3, M4A, AAC, OGG, OGA, Opus, WAV e FLAC produzidos com a mesma amostra. Conclua a importação, desconecte, recarregue e pesquise o título. Verifique extensão e conteúdo da cópia exportada. Toque e salte a 12, 3 e 22 segundos. No AAC bruto de taxa variável, confira a duração extraída do arquivo completo.
 11. Com dois perfis temporários, um por navegador, baixe o episódio, avance a 58min12s e encerre o navegador. Reinicie sem rede, confirme o ponto e salte a 3min02s. Reconecte, valide a posição no banco temporário e revogue a confiança. Uma terceira abertura offline deve exigir conexão. Em outra prova, suprima o evento de reconexão e observe a sincronização automática.
+12. Em `npm run e2e:cache -- network.spec.ts`, acrescente um atraso de 4,1 segundos a cada leitura de mídia. Ouça, faça uma busca e salte para um trecho ainda indisponível em 58min12s. Interrompa a conexão durante a espera e verifique a retomada sem novo comando ao voltar. Repita pausando explicitamente enquanto o primeiro bloco ainda está retido. O player deve esperar um comando manual para recomeçar.
 
 ### Tela e desempenho
 
