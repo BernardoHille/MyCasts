@@ -30,8 +30,7 @@ public/licencas.txt
 *.aac
 *.m4a
 *.dat
-!fixtures/audio/*.mp3
-!fixtures/audio/*.ogg
+!fixtures/audio/serra.mp3
 *.pem
 *.key
 *.p12
