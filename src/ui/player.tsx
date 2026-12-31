@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type CSSProperties } from 'react'
+import { useState, useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import {
   Play,
   Pause,
@@ -283,11 +283,13 @@ export function PlayerBar() {
 }
 function QueueList({ wide = false }: { wide?: boolean }) {
   const q = useData(queue)
-  const lib = useData((s) => s.lib)
-  const rows = q.items.map((i) => lib.episodes[i]).filter(Boolean)
+  const [limit, setLimit] = useState(60)
+  const entries = useData((s) => s.lib.episodes)
+  const shows = useData((s) => s.lib.podcasts)
+  const ids = useMemo(() => q.items.filter((id) => !!entries[id]), [entries, q.items])
+  const rows = ids.slice(0, limit).map((id) => entries[id])
   const drag = useRef(-1)
-  const reorder = (a: number, b: number) =>
-    void setQueue({ ...q, items: move(q.items, a, b) }).catch(warn)
+  const reorder = (a: number, b: number) => void setQueue({ ...q, items: move(ids, a, b) }).catch(warn)
   return (
     <div className="queueList">
       <div className="queueActions">
@@ -303,7 +305,7 @@ function QueueList({ wide = false }: { wide?: boolean }) {
         <Icon
           label="Embaralhar fila"
           disabled={rows.length < 2}
-          onClick={() => void setQueue({ ...q, items: shuffle(q.items) }).catch(warn)}
+          onClick={() => void setQueue({ ...q, items: shuffle(ids) }).catch(warn)}
         >
           <Shuffle size={19} />
         </Icon>
@@ -336,10 +338,10 @@ function QueueList({ wide = false }: { wide?: boolean }) {
         >
           <GripVertical size={16} className="grip" />
           <button className="qTrack" onClick={() => void player.play(ep.id)}>
-            <Cover show={lib.podcasts[ep.podcastId]} episode={ep} small />
+            <Cover show={shows[ep.podcastId]} episode={ep} small />
             <div className="clip">
               <strong>{ep.title}</strong>
-              <small>{lib.podcasts[ep.podcastId]?.name}</small>
+              <small>{shows[ep.podcastId]?.name}</small>
             </div>
           </button>
           <Icon label="Mover para cima" disabled={i === 0} onClick={() => reorder(i, i - 1)}>
@@ -347,21 +349,24 @@ function QueueList({ wide = false }: { wide?: boolean }) {
           </Icon>
           <Icon
             label="Mover para baixo"
-            disabled={i === rows.length - 1}
+            disabled={i === ids.length - 1}
             onClick={() => reorder(i, i + 1)}
           >
             <ArrowDown size={17} />
           </Icon>
           <Icon
             label="Tirar da fila"
-            onClick={() =>
-              void setQueue({ ...q, items: q.items.filter((id) => id !== ep.id) }).catch(warn)
-            }
+            onClick={() => void setQueue({ ...q, items: ids.filter((id) => id !== ep.id) }).catch(warn)}
           >
             <X size={16} />
           </Icon>
         </div>
       ))}
+      {ids.length > limit && (
+        <Button className="loadMore" onClick={() => setLimit((n) => n + 60)}>
+          Mostrar mais da fila
+        </Button>
+      )}
     </div>
   )
 }

@@ -36,7 +36,17 @@ import {
 } from 'lucide-react'
 import { DEMO } from '@/core/model'
 import { errorMessage } from '@/core/format'
-import { data, bootstrap, dispose, settings, syncNow, update, useData, notify } from '@/data/store'
+import {
+  data,
+  bootstrap,
+  dispose,
+  settings,
+  syncNow,
+  update,
+  useData,
+  notify,
+  flushLocal,
+} from '@/data/store'
 import { post } from '@/data/api'
 import { player, playback, usePlayback } from '@/media/engine'
 import { go, names, parseHash, modal, ui, setUI, useUI, find, type Page } from './nav'
@@ -163,6 +173,7 @@ function Sidebar() {
         </div>
         {Object.values(lists)
           .sort((a, b) => b.added - a.added)
+          .slice(0, 20)
           .map((l) => (
             <button
               className={'navLink sideList ' + (page === 'playlist' && id === l.id ? 'selected' : '')}
@@ -177,6 +188,12 @@ function Sidebar() {
               <span>{l.name}</span>
             </button>
           ))}
+        {Object.keys(lists).length > 20 && (
+          <button className="navLink" onClick={() => go('library')}>
+            <ChevronRight size={18} />
+            <span>Ver todas as playlists</span>
+          </button>
+        )}
         {!Object.keys(lists).length && (
           <button className="navLink" onClick={() => modal({ type: 'editPlaylist' })}>
             <Plus size={19} />
@@ -238,16 +255,41 @@ function Status() {
         Atualização disponível
         <button
           disabled={busy}
-          onClick={() => {
+          onClick={async () => {
+            setBusy(true)
+            await flushLocal()
             if (playback().playing) {
+              setBusy(false)
               notify('Pause a reprodução para atualizar.')
               return
             }
-            setBusy(true)
-            navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {
-              once: true,
-            })
-            worker.waiting?.postMessage({ type: 'activate' })
+            const waiting = worker.waiting
+            if (!waiting) {
+              // A versão nova já pode ter sido ativada em outra aba.
+              location.reload()
+              return
+            }
+            const controller = new AbortController()
+            const timeout = setTimeout(() => {
+              controller.abort()
+              setBusy(false)
+              notify('A atualização ainda não terminou. Tente novamente.')
+            }, 15000)
+            navigator.serviceWorker.addEventListener(
+              'controllerchange',
+              async () => {
+                clearTimeout(timeout)
+                await flushLocal()
+                if (playback().playing) {
+                  setBusy(false)
+                  notify('Pause a reprodução para concluir a atualização.')
+                  return
+                }
+                location.reload()
+              },
+              { once: true, signal: controller.signal },
+            )
+            waiting.postMessage({ type: 'activate' })
           }}
         >
           Atualizar agora

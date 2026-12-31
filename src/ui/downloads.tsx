@@ -116,6 +116,8 @@ export function Downloads() {
     dl = useData((s) => s.downloads),
     online = useData((s) => s.online)
   const [filter, set] = useState('all')
+  const [taskLimit, setTasks] = useState(60)
+  const [oldLimit, setOld] = useState(60)
   const stale = (d: Task) => !lib.episodes[d.id] || fileKey(lib.episodes[d.id].file) !== d.key
   const old = dl.filter(stale),
     current = dl.filter((d) => !stale(d))
@@ -146,10 +148,15 @@ export function Downloads() {
           extra={<span className="note">{size(remaining)} restantes</span>}
         >
           <div className="taskList">
-            {tasks.map((t) => (
+            {tasks.slice(0, taskLimit).map((t) => (
               <TaskRow task={t} key={t.key} />
             ))}
           </div>
+          {tasks.length > taskLimit && (
+            <Button className="loadMore" onClick={() => setTasks((n) => n + 60)}>
+              Mostrar mais downloads
+            </Button>
+          )}
           <p className="note">
             {online
               ? 'Mantenha o aplicativo aberto para terminar os downloads.'
@@ -214,9 +221,14 @@ export function Downloads() {
           <p className="note">
             O arquivo mudou ou saiu da biblioteca. Escolha quais cópias antigas deseja remover.
           </p>
-          {old.map((t) => (
+          {old.slice(0, oldLimit).map((t) => (
             <TaskRow key={t.key} task={t} old />
           ))}
+          {old.length > oldLimit && (
+            <Button className="loadMore" onClick={() => setOld((n) => n + 60)}>
+              Mostrar mais versões
+            </Button>
+          )}
         </Section>
       )}
     </>

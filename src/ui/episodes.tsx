@@ -164,10 +164,11 @@ export function PodcastTile({ item, info = true }: { item: Summary; info?: boole
 export function ListArt({ list, large = false }: { list: Playlist; large?: boolean }) {
   const entries = useData((s) => s.lib.episodes),
     shows = useData((s) => s.lib.podcasts)
-  const items = list.items
-    .map((id) => entries[id])
-    .filter(Boolean)
-    .slice(0, 4)
+  const items: Episode[] = []
+  for (const id of list.items) {
+    if (entries[id]) items.push(entries[id])
+    if (items.length === 4 || list.artwork) break
+  }
   if (items.length < 4 || list.artwork)
     return (
       <Cover
@@ -187,9 +188,10 @@ export function ListArt({ list, large = false }: { list: Playlist; large?: boole
   )
 }
 export function Playlists({ lists }: { lists: Playlist[] }) {
+  const [limit, setLimit] = useState(60)
   return (
     <div className="list">
-      {lists.map((l) => (
+      {lists.slice(0, limit).map((l) => (
         <button key={l.id} className="listLink" onClick={() => go('playlist', l.id)}>
           <span className="listImage">
             <ListArt list={l} />
@@ -201,6 +203,11 @@ export function Playlists({ lists }: { lists: Playlist[] }) {
           <ChevronRight size={18} />
         </button>
       ))}
+      {lists.length > limit && (
+        <Button className="loadMore" onClick={() => setLimit((n) => n + 60)}>
+          Mostrar mais playlists
+        </Button>
+      )}
     </div>
   )
 }

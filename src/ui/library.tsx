@@ -408,7 +408,7 @@ export function Stars() {
       <Heading previous="library" />
       {shows.length > 0 && (
         <Shelf compact title="Podcasts" onOpen={() => go('podcasts', 'star')}>
-          {shows.map((s) => (
+          {shows.slice(0, 24).map((s) => (
             <PodcastTile key={s.show.id} item={s} />
           ))}
         </Shelf>

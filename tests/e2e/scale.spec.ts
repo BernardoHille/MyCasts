@@ -22,17 +22,23 @@ test('acervo grande · 20 mil episódios em mil podcasts, busca e paginação', 
     for (let offset = 0; offset < 20000; offset += 1000) {
       const tx = db.transaction('rows', 'readwrite')
       const put = (kind: string, data: { id: string } & Record<string, unknown>) =>
-        tx
-          .objectStore('rows')
-          .put({
-            kind,
-            id: data.id,
-            data,
-            key: kind + ':' + data.id,
-            changed: now,
-            revision: 0,
-            pending: 0,
-          })
+        tx.objectStore('rows').put({
+          kind,
+          id: data.id,
+          data,
+          key: kind + ':' + data.id,
+          changed: now,
+          revision: 0,
+          pending: 0,
+        })
+      if (offset === 0)
+        put('queue', {
+          id: '00000000-0000-4000-8000-000000000001',
+          current: '10000000-0000-4000-8000-000000000107',
+          items: Array.from({ length: 20000 }, (_, i) => id(i)),
+          past: [],
+          repeat: false,
+        })
       for (let i = offset; i < offset + 1000; i++) {
         const index = Math.floor(i / 20)
         const podcastId = id(30000 + index)
@@ -95,12 +101,24 @@ test('acervo grande · 20 mil episódios em mil podcasts, busca e paginação', 
   await expect(page.locator('main .sr-only[role=status]')).toContainText('19.999')
   await page.locator('main .loadMore').last().click()
   await expect(row).toHaveCount(120)
+  const queueStart = Date.now()
+  await page.getByRole('button', { name: 'Fila de reprodução', exact: true }).click()
+  const queued = page.locator('.queueSheet .qItem')
+  await expect(queued).toHaveCount(60)
+  const openQueue = Date.now() - queueStart
+  await expect(queued.last()).toContainText('As vozes do bairro 59')
+  await queued.last().getByRole('button', { name: 'Mover para baixo' }).click()
+  await expect(queued.last()).toContainText('As vozes do bairro 60')
+  await page.locator('.queueSheet .loadMore').click()
+  await expect(queued).toHaveCount(120)
+  await expect(queued.nth(60)).toContainText('As vozes do bairro 59')
   await cdp.send('HeapProfiler.collectGarbage')
   const { metrics } = await cdp.send('Performance.getMetrics')
   const metric = (name: string) => Math.round(metrics.find((m) => m.name === name)!.value)
   const result = {
     home,
     openSearch,
+    openQueue,
     search,
     heap: metric('JSHeapUsedSize'),
     nodes: metric('Nodes'),
